@@ -267,13 +267,16 @@ test('only the key sealed in the poll signs its tokens', async () => {
   const sealed = (await newBallotKey()).publicKey;
   // The server signs with a key it did not give the author.
   const p = await poll(group, { publicKey: sealed });
-  await expect(group.author.device.anonymous.vote(channel, p.id, ['1'])).rejects.toThrow(
-    'another key',
-  );
-  expect(await group.author.device.anonymous.mine(channel, p.id)).toEqual({
-    choice: [],
-    state: 'unfinished',
-  });
+  const { anonymous } = group.author.device;
+  const asked = vi.spyOn(group.author.server, 'issueBallotToken');
+  // Used, a ballot could be told by a key made for it; asked for again, the
+  // server would learn more of a key that is unsound anyway.
+  for (let i = 0; i < 2; i++)
+    await expect(anonymous.vote(channel, p.id, ['1'])).rejects.toThrow('another key');
+  expect(asked).toHaveBeenCalledTimes(1);
+  expect(await anonymous.send()).toBeUndefined();
+  expect(p.box.ballots).toHaveLength(0);
+  expect(await anonymous.mine(channel, p.id)).toEqual({ choice: [], state: 'cannot' });
 });
 
 test('a key of another size or exponent is none', async () => {
@@ -321,7 +324,7 @@ test('ballots of deleted accounts count where the lead stands without them, and 
 });
 
 test('fewer than three proven requests show no result, however many ballots there are', async () => {
-  expect(await requestsLost(3, '1')).toEqual({ state: 'few' });
+  expect(await requestsLost(3, '1')).toMatchObject({ state: 'few' });
 });
 
 test('a server that explains its own ballots with deleted accounts changes no outcome', async () => {
@@ -381,7 +384,11 @@ test('a result of fewer than three ballots is not shown', async () => {
     [bob, '2'],
   ]);
   atClosing(p);
-  expect(await count(alice, p.id)).toEqual({ state: 'few' });
+  const seen = await count(alice, p.id);
+  // Of the poll alone: the same before and after, and on every device.
+  const code = await alice.device.anonymous.code(channel, p.id);
+  expect(seen).toEqual({ state: 'few', code });
+  expect(code).toMatch(/^(\d{5} ?){12}$/);
 });
 
 test('a changed vote that comes too late leaves the earlier one, and the page says so', async () => {

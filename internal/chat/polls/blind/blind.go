@@ -10,6 +10,8 @@
 package blind
 
 import (
+	"bytes"
+	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
@@ -17,6 +19,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"uuid"
 
@@ -149,11 +152,52 @@ func (b Ballot) Check(public []byte) error {
 	if err != nil {
 		return fmt.Errorf("blind: %w", err)
 	}
-	if verifier.Verify(slices.Concat(b.Randomizer, b.TokenText()), b.Token) != nil || !verified(b.Key, b.Text(), b.Signature) {
+	if verifier.Verify(slices.Concat(b.Randomizer, b.TokenText()), b.Token) != nil || smallOrder(b.Key) || !verified(b.Key, b.Text(), b.Signature) {
 		return ErrInvalid
 	}
 	return nil
 }
+
+// smallOrder reports whether an Ed25519 key is a point of order 8 or less:
+// signatures by such a key hold for texts nobody signed, and members'
+// devices, which refuse it, would count a box without that ballot. The
+// standard library exposes no Edwards arithmetic, but X25519 refuses such a
+// point: its scalars are multiples of 8, and the point's u is
+// (1 + y) / (1 - y).
+func smallOrder(key []byte) bool {
+	if len(key) != ed25519.PublicKeySize {
+		return false // no key: verified refuses it
+	}
+	y := bytes.Clone(key)
+	y[len(y)-1] &= 0x7f // the sign of x
+	slices.Reverse(y)
+	p := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 255), big.NewInt(19))
+	n := new(big.Int).SetBytes(y)
+	divisor := new(big.Int).ModInverse(new(big.Int).Sub(big.NewInt(1), n), p)
+	if divisor == nil {
+		return true // y = 1, the identity
+	}
+	u := n.Add(n, big.NewInt(1))
+	u.Mod(u.Mul(u, divisor), p)
+	encoded := u.FillBytes(make([]byte, 32))
+	slices.Reverse(encoded)
+	point, err := ecdh.X25519().NewPublicKey(encoded)
+	if err != nil {
+		return true
+	}
+	_, err = anyScalar.ECDH(point)
+	return err != nil
+}
+
+// anyScalar is no secret: every X25519 scalar takes a point of small order
+// to zero.
+var anyScalar = func() *ecdh.PrivateKey {
+	k, err := ecdh.X25519().NewPrivateKey(make([]byte, 32))
+	if err != nil {
+		panic(err) // 32 bytes are always a scalar
+	}
+	return k
+}()
 
 func verified(key, text, signature []byte) bool {
 	return len(key) == ed25519.PublicKeySize && ed25519.Verify(key, text, signature)

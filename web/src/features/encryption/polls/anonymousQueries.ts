@@ -52,6 +52,17 @@ export function useVoteAnonymously(message: Message) {
   });
 }
 
+/** The code of the poll this device was shown, from the device alone;
+ * null without the poll's keys. */
+export function usePollCode(message: Message, enabled: boolean) {
+  const engine = useEngine();
+  return useQuery({
+    queryKey: encryptionKeys.anonymousPollCode(message.id),
+    enabled: enabled && engine !== undefined,
+    queryFn: async () => (await engine?.anonymousPollCode(message.channelId, message.id)) ?? null,
+  });
+}
+
 /** The closed poll as this device counts it, under the message's key:
  * poll.closed makes it stale with the message. The count finds this
  * device's own ballot in the box, so its vote is read again. */

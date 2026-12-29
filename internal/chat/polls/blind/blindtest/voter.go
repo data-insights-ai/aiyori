@@ -43,12 +43,18 @@ var Digest = bytes.Repeat([]byte{0xd1}, blind.DigestSize)
 // NewVoter prepares a vote on the poll with this public key.
 func NewVoter(t testing.TB, public []byte, channel, poll uuid.UUID) *Voter {
 	t.Helper()
+	_, key, _ := ed25519.GenerateKey(rand.Reader)
+	return NewVoterWith(t, public, channel, poll, key)
+}
+
+// NewVoterWith prepares a vote with a voter key of the test's own.
+func NewVoterWith(t testing.TB, public []byte, channel, poll uuid.UUID, key ed25519.PrivateKey) *Voter {
+	t.Helper()
 	parsed, err := x509.ParsePKIXPublicKey(public)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := &Voter{t: t, Channel: channel, Poll: poll, Digest: Digest}
-	_, v.key, _ = ed25519.GenerateKey(rand.Reader)
+	v := &Voter{t: t, Channel: channel, Poll: poll, Digest: Digest, key: key}
 	if v.client, err = blindrsa.NewClient(blindrsa.SHA384PSSRandomized, parsed.(*rsa.PublicKey)); err != nil {
 		t.Fatal(err)
 	}

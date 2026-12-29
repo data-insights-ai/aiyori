@@ -8,7 +8,7 @@ import { type Message, useMyChannels } from '../../chat';
 import { type Poll, PollView, type PollWiring } from '../../chat/polls';
 import { useNames } from '../../people/directory';
 import type { Count, MyVote, Payload } from '../crypto';
-import { useCount, useMyVote, useVoteAnonymously } from './anonymousQueries';
+import { useCount, useMyVote, usePollCode, useVoteAnonymously } from './anonymousQueries';
 import { usePassed } from './passed';
 
 type SealedView = NonNullable<Message['sealedPoll']>;
@@ -44,11 +44,23 @@ function voteLines(t: T, mine: MyVote | undefined, sealed: SealedView, closed: b
 }
 
 /** What the count comes to: how many voted, what it left out, and the code
- * by which members see that their devices counted the same box. */
-function countLines(t: T, count: Count | undefined, closed: boolean): string[] {
-  if (!closed) return [t('chat.poll.hiddenUntilClosed')];
+ * by which members see that their devices counted the same box; of an open
+ * poll the code by which they see that they were shown the same one. */
+function countLines(
+  t: T,
+  count: Count | undefined,
+  { closed, pollCode }: { closed: boolean; pollCode: string | undefined },
+): string[] {
+  const codeOfPoll = (code: string) => t('encryption.poll.anonymous.pollCode', { code });
+  if (!closed)
+    return [t('chat.poll.hiddenUntilClosed'), ...(pollCode ? [codeOfPoll(pollCode)] : [])];
   if (!count) return [t('encryption.poll.anonymous.counting')];
-  if (count.state === 'few') return [t('chat.poll.fewVoters')];
+  if (count.state === 'few')
+    return [
+      t('chat.poll.fewVoters'),
+      t('encryption.poll.anonymous.fewSplit'),
+      codeOfPoll(count.code),
+    ];
   if (count.state === 'closed') return [t('encryption.poll.anonymous.cannotCount')];
   const code = t('encryption.poll.anonymous.code', { code: count.code });
   if (count.state !== 'counted') return [code];
@@ -161,13 +173,14 @@ function Agreed(props: AgreedPoll) {
   const names = useNames();
   const { passed, mine, poll, canVote, counting } = useStanding(props);
   const count = counting.data;
+  const pollCode = usePollCode(message, !passed).data ?? undefined;
   const wiring: PollWiring = {
     question,
     closedAt: passed ? (sealed.closedAt ?? terms.closesAt) : undefined,
     canVote,
     vote: useVoteAnonymously(message),
     votes: undefined,
-    counted: countLines(t, count, passed),
+    counted: countLines(t, count, { closed: passed, pollCode }),
     // One missing from the box counts in no version: Doubts says so.
     notes:
       count?.state === 'counted' && count.mine === 'missing'

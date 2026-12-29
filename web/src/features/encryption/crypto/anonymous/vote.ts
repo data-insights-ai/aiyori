@@ -24,6 +24,9 @@ export interface Vote {
    * request the server saw. */
   asked?: Asked;
   holder?: { randomizer: string; token: string };
+  /** The server's answer was no token of the poll's key: this device asks
+   * for none again (AnonymousBallots.holder). */
+  unsound?: true;
   choice?: string[];
   ballot?: AnonymousBallot;
   /** When to send the ballot; none once it is in the box. */
@@ -44,7 +47,8 @@ export interface MyVote {
   /** What they voted for, as it counts or will: of a change that came too
    * late the vote before it. */
   choice: string[];
-  /** cannot: this device holds no secret of the poll. unfinished: it asked
+  /** cannot: this device holds no secret of the poll, or got no sound
+   * token. unfinished: it asked
    * for the token and cast nothing yet. waiting: the ballot goes to the
    * server by itself while Aiyori is open. late: the poll closed before it
    * went. unconfirmed: the poll closed and no answer said whether the

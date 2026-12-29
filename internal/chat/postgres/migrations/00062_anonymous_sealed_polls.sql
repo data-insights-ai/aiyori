@@ -24,7 +24,8 @@
 -- one came. The rows they replace stay on disk until a vacuum, so these
 -- tables are vacuumed for a single dead row, not only past the default 50.
 -- Until a poll closes someone who watches the database can see when a row
--- appears.
+-- appears, and a dump or base backup made by then holds the rows in about
+-- the order they came.
 --
 -- The work role, which answers for assistants, reads none of them.
 

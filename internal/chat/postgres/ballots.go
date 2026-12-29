@@ -30,6 +30,11 @@ func (s *Store) BallotKeyOf(ctx context.Context, userID uuid.UUID, since time.Ti
 	return chat.BallotKey{ID: r.ID, Public: r.PublicKey}, schema.Err(err)
 }
 
+// DeleteBallotKeys implements polls.BlindBox.
+func (s *Store) DeleteBallotKeys(ctx context.Context, since time.Time) error {
+	return s.q(ctx).DeleteBallotKeysBefore(ctx, since)
+}
+
 // InsertBallotKey implements polls.BlindBox.
 func (s *Store) InsertBallotKey(ctx context.Context, userID uuid.UUID, k chat.BallotKey, now, since time.Time) error {
 	sealed, err := s.ballotKeys.Seal(ctx, k.ID, k.Private)

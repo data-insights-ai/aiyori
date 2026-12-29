@@ -277,6 +277,24 @@ func TestErasingAVoterAsThePollCloses(t *testing.T) {
 	}
 }
 
+// A signing key no poll was posted with is of no use after its hour, and
+// the round deletes it, whether or not anybody makes another.
+func TestTheRoundDeletesUnusedBallotKeys(t *testing.T) {
+	w := newBlindWorld(t)
+	asAda := identity.WithPrincipal(t.Context(), identity.Principal{UserID: w.ada, Role: identity.RoleMember})
+	_ = must(w.polls.BallotKey(asAda))(t)
+	for _, step := range []struct {
+		after time.Duration
+		left  string
+	}{{chat.BallotKeyAge / 2, "1"}, {chat.BallotKeyAge, "0"}} {
+		w.now = w.now.Add(step.after)
+		_ = must(w.polls.Round(t.Context()))(t)
+		if n := w.strings(`SELECT count(*)::text FROM chat.ballot_keys`); n[0] != step.left {
+			t.Errorf("%s keys %v on, want %s", n[0], step.after, step.left)
+		}
+	}
+}
+
 // Two ballots would tell each voter the other's: closing deletes them, so
 // neither a list, a count nor a hold's export has them; who voted stays.
 func TestClosingDeletesTooFewAnonymousBallots(t *testing.T) {

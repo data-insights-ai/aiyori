@@ -15,6 +15,7 @@ export const encryptionKeys = {
   allOpened: ['encryption', 'opened'] as const,
   anonymousVotes: ['encryption', 'anonymousVote'] as const,
   anonymousVote: (pollId: string) => ['encryption', 'anonymousVote', pollId] as const,
+  anonymousPollCode: (pollId: string) => ['encryption', 'anonymousPollCode', pollId] as const,
   hadSealed: (userId: string) => ['encryption', 'hadSealed', userId] as const,
   groups: ['encryption', 'group'] as const,
   group: (channelId: string) => ['encryption', 'group', channelId] as const,

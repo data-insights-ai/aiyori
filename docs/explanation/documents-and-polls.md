@@ -832,8 +832,8 @@ members' devices, with the server storing and bounding ciphertext.
   - As a member votes, their device makes a voter key for this poll and
     has the server sign it blindly, once per member. The request is
     signed by the device and names a digest of the poll the member was
-    shown, so an author and a server that show members different polls
-    are found out.
+    shown, and the page shows a code of it, so members find out if a
+    server and one of them show the others different polls.
   - The ballot goes later, after a random wait of up to an hour, in a
     request without session that the server neither logs, traces, audits
     nor counts against an address. It carries the token, is signed by the
@@ -857,17 +857,19 @@ members' devices, with the server storing and bounding ciphertext.
   - A device that was not in the group when the poll was posted, or was
     restored from the backup, neither votes nor counts.
 - **What it does not hide.** The server sees the address and time of
-  the request that brings a ballot. A server that works with one member
-  can fill the ballots of those who took a token and sent none, and
-  replace others, which only their voters' devices notice. In a
-  group of three, two members who compare notes know the third's vote.
-  Of open ballots the server can withhold a ballot from the
-  list, or put back one its voter replaced, as it can withhold any
-  message: devices see only what it lists. The server does not compare a
-  ballot with the channel's messages or other ballots, so a member can
-  hand in a message's ciphertext, or another's ballot, as theirs;
-  devices drop it, holding each ballot to its leaf's credential and the
-  poll inside.
+  the request that brings a ballot. One that holds back tokens or keeps
+  refusing ballots can find out whose a ballot is, and a backup made while
+  a poll is open holds about the order in which tokens and ballots came.
+  A server that works with one member can fill the ballots of those who
+  took a token and sent none, and replace others, which only their
+  voters' devices notice. In a group of three, two members who compare
+  notes know the third's vote. Of open ballots the server can withhold a
+  ballot from the list, or put back one its voter replaced, as it can
+  withhold any message: devices see only what it lists. The server does
+  not compare a ballot with the channel's messages or other ballots, so a
+  member can hand in a message's ciphertext, or another's ballot, as
+  theirs; devices drop it, holding each ballot to its leaf's credential
+  and the poll inside.
 - **Evaluated and not used.** A tally by threshold decryption with a
   zero-knowledge proof per ballot (Helios, ElectionGuard) would also
   hide single ballots from the members' devices. Unlinkable ballots

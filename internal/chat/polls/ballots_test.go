@@ -112,6 +112,9 @@ func TestAnAnonymousSealedPollNeedsItsOwnKeyAndAnEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := h.polls.Round(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	again, err := h.polls.BallotKey(h.ada)
 	if err != nil || again.ID != k.ID {
 		t.Errorf("the unused key again: %v, %v, want %v", again.ID, err, k.ID)

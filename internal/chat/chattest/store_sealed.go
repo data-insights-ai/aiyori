@@ -209,10 +209,21 @@ func (s *Store) BallotKeyOf(_ context.Context, userID uuid.UUID, since time.Time
 	return chat.BallotKey{ID: k.ID, Public: k.Public}, nil
 }
 
+// DeleteBallotKeys implements polls.BlindBox.
+func (s *Store) DeleteBallotKeys(_ context.Context, since time.Time) error {
+	defer s.lock()()
+	s.dropBallotKeys(since)
+	return nil
+}
+
+func (s *Store) dropBallotKeys(since time.Time) {
+	maps.DeleteFunc(s.data.blind.keys, func(_ uuid.UUID, k madeKey) bool { return !k.at.After(since) })
+}
+
 // InsertBallotKey implements polls.BlindBox.
 func (s *Store) InsertBallotKey(_ context.Context, userID uuid.UUID, k chat.BallotKey, now, since time.Time) error {
 	defer s.lock()()
-	maps.DeleteFunc(s.data.blind.keys, func(_ uuid.UUID, k madeKey) bool { return !k.at.After(since) })
+	s.dropBallotKeys(since)
 	if _, ok := s.data.blind.keys[userID]; ok {
 		return chat.ErrConflict
 	}

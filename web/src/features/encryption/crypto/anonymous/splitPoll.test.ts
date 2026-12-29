@@ -155,6 +155,11 @@ test('options in another order for one member are noticed by all', async () => {
     { state: 'split', others: 1 },
     { state: 'split', others: 1 },
   ]);
+  // It stays, though the server then hides what gave it away.
+  const [, honest] = s.victims;
+  if (!honest) throw new Error('nobody');
+  honest.server.ballotTokens = () => Promise.resolve({ items: [], erased: 0 });
+  expect(await count(honest, s.id)).toMatchObject({ state: 'split', others: 1 });
   // One box, two polls: the code tells them apart.
   const [swapped, second, third] = others.map(codeOf);
   expect(second).toBe(third);
@@ -163,9 +168,15 @@ test('options in another order for one member are noticed by all', async () => {
 
 test('a server that hides the other requests gets no result shown to a member alone', async () => {
   const { s } = await keyEach(true);
+  // Before anyone votes, comparing the poll's code shows it.
+  const open = [];
+  for (const v of s.victims) open.push(await v.device.anonymous.code(channel, s.id));
+  expect(new Set(open).size).toBe(3);
   await voteAll(s.id, s.victims, ['1', '1', '1']);
   atClosing(s);
-  for (const v of s.victims) expect(await count(v, s.id)).toEqual({ state: 'few' });
+  const seen = [];
+  for (const v of s.victims) seen.push(await count(v, s.id));
+  expect(seen).toEqual(open.map((code) => ({ state: 'few', code })));
 });
 
 test('the check code covers the poll as it was shown, not only the box', async () => {

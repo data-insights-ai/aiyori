@@ -297,6 +297,12 @@ export class Engine {
     return this.client?.anonymous.mine(channelId, pollId) ?? { choice: [], state: 'cannot' };
   }
 
+  /** The code of the anonymous sealed poll this device was shown. */
+  async anonymousPollCode(channelId: string, pollId: string) {
+    await this.ready;
+    return this.client?.anonymous.code(channelId, pollId);
+  }
+
   /** A closed anonymous sealed poll as this device counts it. */
   async countAnonymousBallots(channelId: string, pollId: string): Promise<Count> {
     await this.ready;

@@ -149,13 +149,16 @@ func (s *Service) log(ctx context.Context, logger *slog.Logger, pass func(contex
 }
 
 // Round closes the polls whose closesAt came and reminds those whose
-// remindAt came, and returns how many it settled. It checks no caller.
+// remindAt came, and returns how many it settled. It deletes the signing
+// keys no poll was posted with in time too: until now one lay there until
+// somebody made the next. It checks no caller.
 func (s *Service) Round(ctx context.Context) (int, error) {
 	n, err := s.settleAll(ctx, s.settle, func(now time.Time) ([]uuid.UUID, error) { return s.store.DuePolls(ctx, now, roundBatch) })
 	sealed, sealedErr := s.settleAll(ctx, s.settleAnonymous, func(now time.Time) ([]uuid.UUID, error) {
 		return s.store.DueAnonymousPolls(ctx, now, roundBatch)
 	})
-	return n + sealed, errors.Join(err, sealedErr)
+	keysErr := s.store.DeleteBallotKeys(ctx, s.k.Now().Add(-chat.BallotKeyAge))
+	return n + sealed, errors.Join(err, sealedErr, keysErr)
 }
 
 // CatchUp tells poll.closed of the polls whose form a release before

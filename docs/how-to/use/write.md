@@ -279,20 +279,26 @@ earlier.
 - Only the device you voted on can change your vote. A device that joined
   the channel after the poll was posted, or was restored from your key
   backup, can neither vote nor count.
+- A member and the server together could show members different polls to
+  find out who voted for what. While the poll is open it shows a poll
+  code: if your anonymity matters, compare it with the others before you
+  vote. The same code means the same poll. If your device finds out after
+  the poll closed, it says so and shows no result. Too few votes for a
+  result can have the same reason, so the poll shows the poll code then
+  too. A poll whose sender is not verified takes no vote.
 - Under the result stands a check code. Members who see the same code
   were shown the same poll and counted the same votes: compare it if the
   outcome matters.
-- The sender and the server together could show members different polls
-  to find out who voted for what. If your device finds that out after the
-  poll closed, it says so and shows no result. A poll whose sender is not
-  verified takes no vote.
 - The poll warns you if it lists more votes than members proven to have
   taken part, as after an account was deleted, and shows no result where
   those votes could change the outcome. It says so if your own vote is
   missing or was replaced. Tell the others in the channel then: only your
   device can notice it.
 - The server sees the network address from which a vote comes. If that
-  must not point to you, vote from a network others use too.
+  must not point to you, vote from a network others use too. An operator
+  who changes the server to spy on a poll can find out which sealed vote
+  is yours, and with the help of a member what it says. So can a member
+  who gets hold of a backup made while the poll was open.
 
 ## Start a video call
 

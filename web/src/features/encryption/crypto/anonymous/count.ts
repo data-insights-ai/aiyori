@@ -37,13 +37,15 @@ export type Count =
       mine?: 'missing';
     }
   /** So many members' devices asked for tokens of another poll than this
-   * device was shown: the server and the poll's sender gave members
-   * different ones, which can tell them who voted what. */
+   * device was shown: the server and a member who sealed the other gave
+   * members different ones, which can tell them who voted what. */
   | { state: 'split'; others: number; code: string }
   /** More ballots than proven requests, enough to change the outcome or
    * more than the server accounts for. */
   | { state: 'stuffed'; ballots: number; asked: number; code: string }
-  | { state: 'few' }
+  /** Too few for a result. Members who were each shown another poll see
+   * this too, so it has the poll's code (pollCode). */
+  | { state: 'few'; code: string }
   /** This device does not hold the poll's secret. */
   | { state: 'closed' };
 
@@ -74,13 +76,20 @@ async function tokened(poll: Poll, listed: readonly AnonymousBallot[]) {
 /** The digest members compare: the poll as this device was shown it, and
  * the box's ballots in the order of their keys, whatever order the server
  * lists them in. */
-const codeOf = async ({ pollId, digest }: Poll, box: ReadonlyMap<string, AnonymousBallot>) => {
+const codeOf = async (
+  { pollId, digest }: Pick<Poll, 'pollId' | 'digest'>,
+  box: ReadonlyMap<string, AnonymousBallot>,
+) => {
   const rows = [...box.values()]
     .map((b) => [b.key, b.revision, b.nonce, b.ciphertext])
     .sort(([a = ''], [b = '']) => (a < b ? -1 : 1));
   const bytes = new TextEncoder().encode(JSON.stringify([pollId, digest, rows]));
   return fingerprint(fromBase64(await digestOf(bytes)));
 };
+
+/** The code of the poll alone, by which members see before anyone votes
+ * that they were shown the same one. */
+export const pollCode = (poll: Pick<Poll, 'pollId' | 'digest'>) => codeOf(poll, new Map());
 
 /** How far the leading option is ahead of the next. */
 function leadOf(votes: Record<string, number>) {
@@ -124,7 +133,8 @@ async function tally(
   const unproven = Math.max(0, taken.size - box.asked);
   const stuffed = { state: 'stuffed', ballots: taken.size, asked: box.asked, code } as const;
   if (unproven > box.erased) return stuffed;
-  if (Math.min(taken.size, box.asked) < fewestShown) return { state: 'few' };
+  if (Math.min(taken.size, box.asked) < fewestShown)
+    return { state: 'few', code: await pollCode(poll) };
   const votes: Record<string, number> = {};
   let spoiled = 0;
   for (const b of taken.values()) {

@@ -51,6 +51,8 @@ type BlindBox interface {
 	// BallotKeyOf is the person's unused key made after since, without its
 	// private half; ErrNotFound without one.
 	BallotKeyOf(ctx context.Context, userID uuid.UUID, since time.Time) (chat.BallotKey, error)
+	// DeleteBallotKeys deletes every unused key made before since.
+	DeleteBallotKeys(ctx context.Context, since time.Time) error
 	// InsertBallotKey keeps a new key of the person at now and deletes
 	// every key made before since; ErrConflict when they have one.
 	InsertBallotKey(ctx context.Context, userID uuid.UUID, k chat.BallotKey, now, since time.Time) error

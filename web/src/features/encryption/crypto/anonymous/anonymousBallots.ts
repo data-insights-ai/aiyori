@@ -23,7 +23,7 @@ import type { Payload, Sender } from '../payload';
 import { Conflict, Refused, type SealedPollModes, type Server } from '../server';
 import { type Store, getJson, putJson } from '../store';
 import { seal } from './box';
-import { type Count, count } from './count';
+import { type Count, count, pollCode } from './count';
 import { sendAt } from './delay';
 import { ask, keyOf, unblind } from './token';
 import { type MyVote, type Vote, keepVote, settle, standing, voteOf, votes } from './vote';
@@ -61,6 +61,8 @@ export const requestText = (
  * the poll's closing ends the attempts. */
 const refusedForGood = (e: unknown) =>
   e instanceof Conflict || (e instanceof Refused && e.status === 422);
+
+const unsoundToken = 'the server signed with another key than the poll’s';
 
 export class AnonymousBallots {
   /** Set once this engine looked at what was due before it started. */
@@ -132,17 +134,25 @@ export class AnonymousBallots {
     };
   }
 
+  /** The poll, for a vote: CannotVote where this device cannot tell whose
+   * poll it is, Conflict once it closed. */
+  private async votable(channelId: string, pollId: string) {
+    const poll = await this.poll(channelId, pollId);
+    if (!poll) throw new CannotVote('no secret of this poll');
+    if (!poll.verified) throw new CannotVote('the poll’s sender is not verified');
+    if (Date.now() >= poll.closesAt) throw new Conflict('the poll closed');
+    return poll;
+  }
+
   /** Votes, or changes the vote: takes the token if there is none, seals
    * the choice and keeps the ballot for send. Conflict once the poll closed
    * or where a vote stands and may not change. It answers whether it asked
    * the server for the token: a changed vote asks for nothing. */
   async vote(channelId: string, pollId: string, choice: string[]): Promise<boolean> {
-    const poll = await this.poll(channelId, pollId);
-    if (!poll) throw new CannotVote('no secret of this poll');
-    if (!poll.verified) throw new CannotVote('the poll’s sender is not verified');
-    if (Date.now() >= poll.closesAt) throw new Conflict('the poll closed');
+    const poll = await this.votable(channelId, pollId);
     if (!validChoice(poll, choice)) throw new Error('no choice of this poll');
     const before = await voteOf(this.p.store, pollId);
+    if (before?.unsound) throw new CannotVote(unsoundToken);
     if (before?.ballot && !poll.changeable) throw new Conflict('the vote is final');
     const { vote, holder } = await this.holder(poll, before ?? (await this.fresh(poll)));
     // A revision goes up only once the server may have seen the last one:
@@ -172,7 +182,14 @@ export class AnonymousBallots {
 
   /** The vote with its token. What was asked is kept before it goes out:
    * the server gives a member one token, and gives the same one again to
-   * the same request, so a lost answer costs no vote. */
+   * the same request, so a lost answer costs no vote.
+   *
+   * unblind verifies the token, and anonymity rests on that. With a key
+   * made for it (p - 1 divisible by e) the request tells the residue class
+   * of its message, by which the server could know the ballot again. A
+   * valid signature exists only where that class is the trivial one, the
+   * same for all who vote. So a token that fails is not used, and no other
+   * is asked for: such a key is unsound, and each request tells more. */
   private async holder(
     poll: { channelId: string; pollId: string; digest: string; publicKey: CryptoKey },
     vote: Vote,
@@ -182,14 +199,15 @@ export class AnonymousBallots {
     const asked = vote.asked ?? (await ask(publicKey, pollId, vote.key));
     await keepVote(this.p.store, pollId, { ...vote, asked });
     const blindSignature = await this.token(poll, asked.blinded);
+    const rest = { ...vote };
+    delete rest.asked;
     const token = await unblind(publicKey, { pollId, key: vote.key }, asked, blindSignature).catch(
-      () => {
-        throw new CannotVote('the server signed with another key than the poll’s');
+      async () => {
+        await keepVote(this.p.store, pollId, { ...rest, unsound: true });
+        throw new CannotVote(unsoundToken);
       },
     );
     const holder = { randomizer: asked.randomizer, token };
-    const rest = { ...vote };
-    delete rest.asked;
     await keepVote(this.p.store, pollId, { ...rest, holder });
     return { vote: rest, holder };
   }
@@ -222,10 +240,18 @@ export class AnonymousBallots {
   async mine(channelId: string, pollId: string): Promise<MyVote> {
     const vote = await voteOf(this.p.store, pollId);
     if (!vote?.choice || !vote.ballot) {
-      if (!(await this.poll(channelId, pollId))) return { choice: [], state: 'cannot' };
+      if (vote?.unsound || !(await this.poll(channelId, pollId)))
+        return { choice: [], state: 'cannot' };
       return { choice: [], state: vote ? 'unfinished' : 'none' };
     }
     return standing(vote);
+  }
+
+  /** The code of the poll this device was shown; undefined without its
+   * keys. */
+  async code(channelId: string, pollId: string): Promise<string | undefined> {
+    const keys = await pollKeys(this.p.store, channelId, pollId);
+    return keys && pollCode({ pollId, digest: keys.digest });
   }
 
   /** Sends the ballots whose time came, and answers when to look again;
@@ -289,13 +315,14 @@ export class AnonymousBallots {
     const requests = await server.ballotTokens(pollId);
     const { items: ballots, tooFew } = await server.anonymousBallots(pollId);
     const { asked, others } = await this.asked(poll, requests.items);
-    if (tooFew && others === 0) return { state: 'few' };
     const vote = await voteOf(store, pollId);
     const box = { ballots, asked, others, erased: requests.erased };
     const { result, own } = await count(poll, box, vote && { key: vote.key, taken: vote.taken });
     if (vote?.ballot && !tooFew && standing(vote).state !== 'sent')
       await settle(store, pollId, vote, own);
-    if (result.state === 'counted') await putJson(store, resultKey(channelId, pollId), result);
+    // A split stays too: a list the server mends later is no sound result.
+    if (result.state === 'counted' || result.state === 'split')
+      await putJson(store, resultKey(channelId, pollId), result);
     return result;
   }
 

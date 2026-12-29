@@ -98,6 +98,7 @@ test('a vote waits on the device, and the closed poll is counted there', async (
     await poll.findByText(/You voted for Sushi\..*goes to the server by itself/),
   ).toBeInTheDocument();
   expect(poll.getByRole('button', { name: 'Change vote' })).toBeInTheDocument();
+  expect(poll.getByText(/Poll code (\d{5} ?){12}/)).toBeInTheDocument();
   expect(poll.queryByRole('button', { name: 'Close poll' })).not.toBeInTheDocument();
   expect(box.requests).toHaveLength(1);
   expect(box.ballots).toHaveLength(0);
@@ -252,4 +253,6 @@ test('a poll of two votes says that there are too few', async () => {
   close(id);
   const poll = await pageOf(ada);
   expect(await poll.findByText(/Fewer than three voted/)).toBeInTheDocument();
+  expect(poll.getByText(/members were shown different polls/)).toBeInTheDocument();
+  expect(poll.getByText(/Poll code (\d{5} ?){12}/)).toBeInTheDocument();
 });
