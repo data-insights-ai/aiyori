@@ -154,6 +154,8 @@ async function followConversations(
     );
     return;
   }
+  if (metaMoved(list, data))
+    for (const queryKey of shownElsewhere) void queryClient.invalidateQueries({ queryKey });
   const { refetch, patch } = moved(list, data);
   if (patch.size > 0) patchEntries(queryClient, patch);
   const ids = [...new Set([...asked.channels, ...refetch])];
@@ -170,6 +172,18 @@ type Head = Sync['channels'][number];
  * conversation itself moved is the same in both heads. */
 const sameEntry = (a: Head, b: Head) =>
   a.lastBroadcastSeq === b.lastBroadcastSeq && a.lastMetaSeq === b.lastMetaSeq;
+
+/** What shows a conversation's name or messages beside the list and the
+ * conversation itself. */
+const shownElsewhere = [chatKeys.directory, chatKeys.saved, chatKeys.messagesByID];
+
+/** Whether a conversation itself changed. A large one's event says only how
+ * it stands at the end of its interval: a message right after the change
+ * hides it there (advancedKeys), and only the sync still tells. */
+function metaMoved(list: Channel[], { channels }: Sync): boolean {
+  const was = new Map(list.map((c) => [c.id, c.head?.lastMetaSeq]));
+  return channels.some((h) => h.lastMetaSeq > (was.get(h.channelId) ?? h.lastMetaSeq));
+}
 
 /** Whether two heads say the same of what a list shows. */
 const sameAs = (a: Head, b: Head) =>

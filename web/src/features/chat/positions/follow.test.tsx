@@ -71,6 +71,43 @@ test.each([
   });
 });
 
+// A large conversation's event tells only its latest state: a message right
+// after a rename hides the rename there, so the sync says it to what shows
+// the name elsewhere; a message alone leaves that as it is.
+test('a rename hidden by the next message still reaches the channel browser', async () => {
+  resetIdentityMock(true);
+  const client = createQueryClient();
+  const channel = state.channels.find((c) => c.kind === 'public');
+  if (!channel) throw new Error('no channel');
+  const head = {
+    channelId: channel.id,
+    seq: 5,
+    lastMsgSeq: 5,
+    lastBroadcastSeq: 0,
+    lastMetaSeq: 1,
+    readSeq: 5,
+  };
+  client.setQueryData(chatKeys.mine, [{ ...channel, unread: true, head }]);
+  client.setQueryData(chatKeys.directory, []);
+  const sync = async (moved: Partial<typeof head>) => {
+    server.use(
+      mswHttp.get('/api/v1/sync', () =>
+        HttpResponse.json({
+          cursor: 'c',
+          reset: false,
+          channels: [{ ...head, ...moved }],
+          changes: [],
+          threads: [],
+        }),
+      ),
+    );
+    await followPositions(client);
+    return client.getQueryState(chatKeys.directory)?.isInvalidated;
+  };
+  expect(await sync({ seq: 6, lastMsgSeq: 6 })).toBe(false);
+  expect(await sync({ seq: 8, lastMsgSeq: 8, lastMetaSeq: 7 })).toBe(true);
+});
+
 // The entries asked for as one person must not land in the next one's list.
 test('an entry still being read as its person signs out stays out of the next list', async () => {
   resetIdentityMock(true);
