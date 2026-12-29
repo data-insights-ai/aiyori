@@ -31,7 +31,15 @@ export default defineConfig({
   markdown: {
     // The default themes' comments and some tokens fall below 4.5:1.
     theme: { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' },
-    config: (md) => repositoryLinks(md, { docs, mounted }),
+    config: (md) => {
+      repositoryLinks(md, { docs, mounted });
+      // Double braces in inline code are text, not a template of Vue, as in
+      // a code block.
+      md.core.ruler.push('inline-code-is-text', ({ tokens }) => {
+        for (const token of tokens.flatMap(({ children }) => children ?? []))
+          if (token.type === 'code_inline') token.attrSet('v-pre', '');
+      });
+    },
   },
   themeConfig: {
     search: { provider: 'local' },

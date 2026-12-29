@@ -272,6 +272,30 @@ records the release it runs in `deploy/compose/.state/release`; a host
 without that record (deployed before it existed) counts as older than
 any `STOP`.
 
+**A new major version of PostgreSQL** (0.7.0: from 18 to 19) needs no step
+of its own. `deploy.sh start` sees that the volume holds data of the major
+before, stops the server, the api and the work role, and moves the data
+with `pg_upgrade` (`deploy/compose/postgres/upgrade.sh`) before the new
+server starts; each table must hold as many rows after as before. The disk
+needs room for a second copy of the database: with less the release goes
+back to the one before. A move that was cut off (the host lost power)
+starts over with the next `deploy.sh release`. The data before stays in the `postgres` volume
+(`18/docker` beside `19/docker`) until the next release, whose way back
+is on the new version too, so that much disk stays in use. The settings of
+`ALTER SYSTEM` go along. With a WAL archive the release takes a base backup
+at the end, as the segments of the new server replay only onto one of its
+own. A failure, or `deploy.sh rollback` by hand, removes the new data,
+starts the server before on its own and restores the backup's database
+into it ("Roll back"). It needs the image of the server before, and pulls
+it when the host no longer has it.
+
+When the host lost power, or its disk was full, while 0.6.2's own script
+switched to 0.7.0, `.env` can name the new images while `deploy/` is still
+the old one, and PostgreSQL refuses to start on the data of 18. Nothing is
+lost: put the three `AIYORI_*IMAGE` lines of `images.env.previous`, in the
+release's backup, back into `deploy/compose/.env`, run
+`deploy/compose/deploy.sh rollback <dir>`, and then the release again.
+
 Only the latest release gets fixes, security fixes included; a fix ships
 as its next patch. Upgrade through every minor: from 0.2.x deploy the
 latest 0.3.x, then 0.4.x; patches within a minor may be skipped. A
@@ -1095,11 +1119,11 @@ schedule. When a key was rotated between that backup and the target, add
 the next backup's keys as well: its current key in front, the one before
 among the older keys. Then `$COMPOSE down`, empty the `postgres` volume,
 decrypt (`age -d -i aiyori-backup.key`) and unpack the base backup into
-it (`18/docker`), put the
-segments into `wal-archive`, decrypted, create `18/docker/recovery.signal`, add
+it (`19/docker`), put the
+segments into `wal-archive`, decrypted, create `19/docker/recovery.signal`, add
 `restore_command = 'cp /var/lib/postgresql/wal-archive/%f %p'` (and
 `recovery_target_time` for a moment before the last segment) to
-`18/docker/postgresql.auto.conf`, and run `deploy/compose/deploy.sh start`,
+`19/docker/postgresql.auto.conf`, and run `deploy/compose/deploy.sh start`,
 `smoke` and `audit`. A Kubernetes cluster
 archives through its database server (below).
 
@@ -1115,7 +1139,12 @@ deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27           # the 
 deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27 vX.Y.Z    # or this one, verified as a release is
 ```
 
-What the host held since that backup is lost. The command
+What the host held since that backup is lost. When the named release has
+another major version of PostgreSQL, the database starts new, so set up the
+WAL archive again (below). The `deploy.sh` of 0.6.2 and older cannot change
+the major itself: its restore of 0.7.0 or later stops with "PostgreSQL does
+not start" and has put the new `deploy/` in place by then, so run the same
+command again and keep the volume. The command
 
 1. checks the backup before it changes anything: its checksums, and that
    its database, attachments and secrets decrypt and read to their end. A
@@ -2471,7 +2500,7 @@ an overlay that still has the example address.
 PostgreSQL and Redis outside the cluster must be configured as Compose's
 (`deploy/compose/postgres/`, `deploy/compose/redis/`):
 
-- PostgreSQL 17 or later (the image runs 18): `init.sql` sets
+- PostgreSQL 17 or later (the image runs 19): `init.sql` sets
   `transaction_timeout`, which older servers refuse;
 - TLS 1.3 only, with the server certificate cert-manager issues into
   `certs-postgres` and `certs-redis` (names `postgres` and `redis`);

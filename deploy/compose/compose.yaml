@@ -113,10 +113,12 @@ services:
       - ./postgres/pg_ident.conf:/etc/postgresql/pg_ident.conf:ro
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - ./postgres/reload-on-renewal.sh:/usr/local/bin/reload-on-renewal.sh:ro
+      - ./postgres/upgrade.sh:/usr/local/bin/upgrade.sh:ro
     tmpfs: [/var/run/postgresql, /tmp]
     networks: [db]
     healthcheck:
-      test: [CMD, pg_isready, -h, /var/run/postgresql, -U, postgres]
+      # Over TCP, where the server that only sets up a new database is not.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
       interval: 5s
       timeout: 3s
       retries: 20
