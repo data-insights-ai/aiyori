@@ -292,6 +292,11 @@ members were shown different polls, whatever the server lists later.
   only with the poll's secret, so with the help of a member, or from a
   result that tells it.
 
+  It can also **end a member's vote with one wrong answer**: a device that
+  gets a token that does not verify asks for no other, so the member has
+  no vote in this poll. Their page says that the server's answer did not
+  fit and asks them to tell the others.
+
 - **The server and one member** can add ballots with valid choices, up to
   the number of members who asked for a token and cast nothing, and can
   **replace** ballots: take out honest ones and put in as many of their
@@ -353,8 +358,9 @@ members were shown different polls, whatever the server lists later.
 
 ## What was decided
 
-Independent reviews inside the project went through these questions
-before the first release.
+Independent reviews inside the project, made by AI agents, went through
+these questions before the first release. No cryptographer outside the
+project has.
 
 1. **Is the protocol sound for its goals?** Yes against a member, against
    whoever reads the database after the poll closed, and against a server

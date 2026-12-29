@@ -60,6 +60,14 @@ async function pageOf(who: string) {
   return within(await screen.findByRole('group', { name: 'Poll from Ada Admin' }));
 }
 
+/** Bob votes for Sushi on his page, which it returns. */
+async function bobVotes() {
+  const poll = await pageOf(bob);
+  await userEvent.click(await poll.findByRole('radio', { name: 'Sushi' }));
+  await userEvent.click(poll.getByRole('button', { name: 'Vote' }));
+  return poll;
+}
+
 /** Their open pages send each ballot as its time comes. */
 async function deliver(people: readonly string[]) {
   for (;;) {
@@ -91,14 +99,14 @@ async function voteAll(id: string, votes: [string, string][]) {
 
 test('a vote waits on the device, and the closed poll is counted there', async () => {
   const { id, box } = await lunchPoll();
-  let poll = await pageOf(bob);
-  await userEvent.click(await poll.findByRole('radio', { name: 'Sushi' }));
-  await userEvent.click(poll.getByRole('button', { name: 'Vote' }));
+  let poll = await bobVotes();
   expect(
     await poll.findByText(/You voted for Sushi\..*goes to the server by itself/),
   ).toBeInTheDocument();
   expect(poll.getByRole('button', { name: 'Change vote' })).toBeInTheDocument();
+  // Beside the status line, which a screen reader reads at each change.
   expect(poll.getByText(/Poll code (\d{5} ?){12}/)).toBeInTheDocument();
+  expect(poll.getByRole('status')).not.toHaveTextContent('Poll code');
   expect(poll.queryByRole('button', { name: 'Close poll' })).not.toBeInTheDocument();
   expect(box.requests).toHaveLength(1);
   expect(box.ballots).toHaveLength(0);
@@ -111,8 +119,21 @@ test('a vote waits on the device, and the closed poll is counted there', async (
   expect(box.ballots).toHaveLength(3);
   close(id);
   poll = await pageOf(ada);
-  expect(await poll.findByText(/3 people voted\. Check code (\d{5} ?){12}/)).toBeInTheDocument();
+  expect(await poll.findByText(/3 people voted\./)).toBeInTheDocument();
+  expect(poll.getByText(/Check code (\d{5} ?){12}/)).toBeInTheDocument();
+  expect(poll.getByRole('status')).not.toHaveTextContent('Check code');
   expect(poll.getByText('2 of 3 votes, 67%')).toBeInTheDocument();
+});
+
+test('a token that does not verify is said to be the server’s doing, and ends the vote', async () => {
+  const { box } = await lunchPoll();
+  vi.spyOn(box, 'issue').mockResolvedValue(btoa('\0'.repeat(384)));
+  let poll = await bobVotes();
+  expect(await poll.findByText(/something that does not fit this poll/)).toBeInTheDocument();
+  poll = await pageOf(bob);
+  const status = await poll.findByText(/something that does not fit this poll/);
+  expect(status).not.toHaveTextContent('was not in the channel');
+  expect(poll.queryByRole('button', { name: 'Vote' })).not.toBeInTheDocument();
 });
 
 test('a poll the server calls an open one takes no vote', async () => {

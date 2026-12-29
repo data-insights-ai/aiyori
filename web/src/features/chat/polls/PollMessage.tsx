@@ -45,6 +45,9 @@ export interface PollWiring {
   counted?: readonly string[];
   /** What the status line says beyond the vote and the count. */
   notes?: readonly string[];
+  /** A code to compare, beside the status line: a screen reader would read
+   * all its digits at each change there. */
+  code?: string | undefined;
 }
 
 type Frame = { message: Message; poll: Poll; wiring: PollWiring };
@@ -148,6 +151,7 @@ export function PollView({ author, ...frame }: Frame & { author: string }) {
       <p className="poll-status" role="status">
         {[...statusLines(t, frame, vote), changes].filter(Boolean).join(' ')}
       </p>
+      {wiring.code !== undefined && <p className="poll-when">{wiring.code}</p>}
       <ErrorText
         error={vote.error}
         conflict={t('chat.poll.conflict')}

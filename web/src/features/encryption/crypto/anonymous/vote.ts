@@ -47,8 +47,9 @@ export interface MyVote {
   /** What they voted for, as it counts or will: of a change that came too
    * late the vote before it. */
   choice: string[];
-  /** cannot: this device holds no secret of the poll, or got no sound
-   * token. unfinished: it asked
+  /** cannot: this device holds no secret of the poll. unsound: the server
+   * answered its request with no token of the poll's key, which an honest
+   * one never does. unfinished: it asked
    * for the token and cast nothing yet. waiting: the ballot goes to the
    * server by itself while Aiyori is open. late: the poll closed before it
    * went. unconfirmed: the poll closed and no answer said whether the
@@ -57,6 +58,7 @@ export interface MyVote {
   state:
     | 'none'
     | 'cannot'
+    | 'unsound'
     | 'unfinished'
     | 'waiting'
     | 'changeWaiting'

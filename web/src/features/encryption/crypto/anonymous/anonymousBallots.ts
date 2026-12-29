@@ -240,8 +240,8 @@ export class AnonymousBallots {
   async mine(channelId: string, pollId: string): Promise<MyVote> {
     const vote = await voteOf(this.p.store, pollId);
     if (!vote?.choice || !vote.ballot) {
-      if (vote?.unsound || !(await this.poll(channelId, pollId)))
-        return { choice: [], state: 'cannot' };
+      if (vote?.unsound) return { choice: [], state: 'unsound' };
+      if (!(await this.poll(channelId, pollId))) return { choice: [], state: 'cannot' };
       return { choice: [], state: vote ? 'unfinished' : 'none' };
     }
     return standing(vote);

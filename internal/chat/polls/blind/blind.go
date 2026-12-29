@@ -159,8 +159,9 @@ func (b Ballot) Check(public []byte) error {
 }
 
 // smallOrder reports whether an Ed25519 key is a point of order 8 or less:
-// signatures by such a key hold for texts nobody signed, and members'
-// devices, which refuse it, would count a box without that ballot. The
+// signatures by such a key hold for texts nobody signed, so a ballot of it
+// is nobody's. The server refuses it, as browsers differ from other
+// Ed25519 code here: Chromium, WebKit and Firefox accept such a key. The
 // standard library exposes no Edwards arithmetic, but X25519 refuses such a
 // point: its scalars are multiples of 8, and the point's u is
 // (1 + y) / (1 - y).

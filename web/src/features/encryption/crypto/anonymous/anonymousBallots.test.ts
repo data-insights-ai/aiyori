@@ -276,7 +276,7 @@ test('only the key sealed in the poll signs its tokens', async () => {
   expect(asked).toHaveBeenCalledTimes(1);
   expect(await anonymous.send()).toBeUndefined();
   expect(p.box.ballots).toHaveLength(0);
-  expect(await anonymous.mine(channel, p.id)).toEqual({ choice: [], state: 'cannot' });
+  expect(await anonymous.mine(channel, p.id)).toEqual({ choice: [], state: 'unsound' });
 });
 
 test('a key of another size or exponent is none', async () => {

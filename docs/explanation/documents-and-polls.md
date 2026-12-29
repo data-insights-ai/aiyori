@@ -882,8 +882,8 @@ members' devices, with the server storing and bounding ciphertext.
   (`blindsign/blindrsa`); in the browser: `@cloudflare/blindrsa-ts`, which
   computes on `sjcl`. Neither has a published audit we know of, like
   ts-mls.
-- **Review.** An independent review inside the project examined the
-  design; no outside cryptographer has yet.
+- **Review.** Independent reviews inside the project, made by AI agents,
+  examined the design; no outside cryptographer has yet.
 
 Until a feature comes to encrypted channels, it shows there that it
 is coming, not that it is missing for good.

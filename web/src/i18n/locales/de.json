@@ -3992,6 +3992,7 @@
         "elsewhere": "Sie haben auf einem anderen Gerät abgestimmt.",
         "onlyThere": "Nur jenes Gerät kann Ihre Stimme ändern.",
         "conflict": "Die Umfrage nimmt keine Stimmen mehr an, Ihre lässt sich nicht ändern, oder Sie haben auf einem anderen Gerät abgestimmt.",
+        "unsound": "Der Server hat die Anfrage dieses Geräts, abzustimmen, mit etwas beantwortet, das nicht zu dieser Umfrage passt. Daher wurde keine Stimme abgegeben, und dieses Gerät kann hier nicht mehr abstimmen. Der Server kann fehlerhaft sein oder herausfinden wollen, wer was wählt. Sagen Sie es den anderen Mitgliedern.",
         "cannotVote": "Dieses Gerät kann in dieser Umfrage nicht abstimmen: Es war nicht in der verschlüsselten Gruppe des Kanals, als die Umfrage gesendet wurde, der Schlüssel der Umfrage ist nicht in Ordnung, oder ihr Absender ist nicht bestätigt.",
         "counting": "Dieses Gerät zählt die Stimmen, sobald der Server die Umfrage beendet hat.",
         "cannotCount": "Dieses Gerät kann die Stimmen nicht zählen: Es war nicht in der verschlüsselten Gruppe des Kanals, als die Umfrage gesendet wurde, oder die Umfrage endete vor mehr als einer Woche.",

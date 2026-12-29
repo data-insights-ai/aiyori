@@ -3992,6 +3992,7 @@
         "elsewhere": "You voted on another device.",
         "onlyThere": "Only that device can change your vote.",
         "conflict": "The poll takes no more votes, yours cannot be changed, or you voted on another device.",
+        "unsound": "The server answered this device's request to vote with something that does not fit this poll. So no vote was cast, and this device cannot vote here any more. The server may be faulty, or it may be trying to find out who votes for what. Tell the other members.",
         "cannotVote": "This device cannot vote in this poll: it was not in the channel's encrypted group when the poll was posted, the poll's key is not sound, or its sender is not verified.",
         "counting": "The votes are being counted on this device once the server has closed the poll.",
         "cannotCount": "This device cannot count the votes: it was not in the channel's encrypted group when the poll was posted, or the poll closed more than a week ago.",

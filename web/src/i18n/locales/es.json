@@ -3992,6 +3992,7 @@
         "elsewhere": "Usted votó en otro dispositivo.",
         "onlyThere": "Solo ese dispositivo puede cambiar su voto.",
         "conflict": "La encuesta ya no acepta votos, el suyo no se puede cambiar o usted votó en otro dispositivo.",
+        "unsound": "El servidor respondió a la solicitud de voto de este dispositivo con algo que no corresponde a esta encuesta. Por eso no se emitió ningún voto y este dispositivo ya no puede votar aquí. Es posible que el servidor falle o que intente averiguar quién vota qué. Avise a los demás miembros.",
         "cannotVote": "Este dispositivo no puede votar en esta encuesta: no estaba en el grupo cifrado del canal cuando se publicó, la clave de la encuesta no es correcta o su remitente no está verificado.",
         "counting": "Este dispositivo cuenta los votos en cuanto el servidor haya cerrado la encuesta.",
         "cannotCount": "Este dispositivo no puede contar los votos: no estaba en el grupo cifrado del canal cuando se publicó la encuesta, o esta se cerró hace más de una semana.",

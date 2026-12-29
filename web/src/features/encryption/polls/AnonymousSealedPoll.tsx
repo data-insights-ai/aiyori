@@ -43,31 +43,28 @@ function voteLines(t: T, mine: MyVote | undefined, sealed: SealedView, closed: b
   return [t(`encryption.poll.anonymous.${mine.state}`)];
 }
 
-/** What the count comes to: how many voted, what it left out, and the code
- * by which members see that their devices counted the same box; of an open
- * poll the code by which they see that they were shown the same one. */
-function countLines(
-  t: T,
-  count: Count | undefined,
-  { closed, pollCode }: { closed: boolean; pollCode: string | undefined },
-): string[] {
-  const codeOfPoll = (code: string) => t('encryption.poll.anonymous.pollCode', { code });
-  if (!closed)
-    return [t('chat.poll.hiddenUntilClosed'), ...(pollCode ? [codeOfPoll(pollCode)] : [])];
+/** The code by which members see that their devices counted the same box;
+ * of an open poll, and one with too few votes, the code by which they see
+ * that they were shown the same one. */
+function codeLine(t: T, count: Count | undefined, pollCode: string | undefined) {
+  if (count && 'code' in count && count.state !== 'few')
+    return t('encryption.poll.anonymous.code', { code: count.code });
+  const code = count?.state === 'few' ? count.code : pollCode;
+  return code && t('encryption.poll.anonymous.pollCode', { code });
+}
+
+/** What the count comes to: how many voted and what it left out. */
+function countLines(t: T, count: Count | undefined, closed: boolean): string[] {
+  if (!closed) return [t('chat.poll.hiddenUntilClosed')];
   if (!count) return [t('encryption.poll.anonymous.counting')];
   if (count.state === 'few')
-    return [
-      t('chat.poll.fewVoters'),
-      t('encryption.poll.anonymous.fewSplit'),
-      codeOfPoll(count.code),
-    ];
+    return [t('chat.poll.fewVoters'), t('encryption.poll.anonymous.fewSplit')];
   if (count.state === 'closed') return [t('encryption.poll.anonymous.cannotCount')];
-  const code = t('encryption.poll.anonymous.code', { code: count.code });
-  if (count.state !== 'counted') return [code];
+  if (count.state !== 'counted') return []; // Doubts says why
+
   return [
     t('chat.poll.voters', { count: count.ballots }),
     ...(count.spoiled ? [t('encryption.poll.anonymous.spoiled', { count: count.spoiled })] : []),
-    code,
   ];
 }
 
@@ -180,7 +177,8 @@ function Agreed(props: AgreedPoll) {
     canVote,
     vote: useVoteAnonymously(message),
     votes: undefined,
-    counted: countLines(t, count, { closed: passed, pollCode }),
+    counted: countLines(t, count, passed),
+    code: codeLine(t, count, pollCode),
     // One missing from the box counts in no version: Doubts says so.
     notes:
       count?.state === 'counted' && count.mine === 'missing'
