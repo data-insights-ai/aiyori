@@ -60,21 +60,20 @@ func TestEveryChangeTellsWhoMustRefetch(t *testing.T) {
 	want("refused post")
 }
 
-func TestARenamedPrivateChannelTellsEachMember(t *testing.T) {
+// Its members hear of it by the position the change moves, not by an event
+// each, however many they are.
+func TestAChangedPrivateChannelTellsItsMembersOnce(t *testing.T) {
 	h := chattest.NewStack(t)
-	ada, adaID := h.Member()
+	ada, _ := h.Member()
 	_, bobID := h.Member()
 	c := h.Channel(ada, "team", chat.KindPrivate)
 	h.Channels.AddMember(ada, c.ID, bobID) //nolint:errcheck // checked by the events
 	h.Store.Events()
 	topic := "Plan B"
 	h.Channels.UpdateChannel(ada, c.ID, channels.ChannelChange{Topic: &topic}) //nolint:errcheck // the events show it
-	got := chattest.Topics(h.Store.Events())
-	want := []string{"channel.updated " + chat.ChannelTopic(c.ID), "channels.changed " + chat.UserTopic(adaID), "channels.changed " + chat.UserTopic(bobID)}
-	slices.Sort(got[1:])
-	slices.Sort(want[1:])
-	if !slices.Equal(got, want) {
-		t.Errorf("got %v, want %v", got, want)
+	got := h.Store.Events()
+	if want := []string{"channel.updated " + chat.ChannelTopic(c.ID)}; !slices.Equal(chattest.Topics(got), want) || !got[0].Meta {
+		t.Errorf("got %+v, want %v moving the position of its settings", got, want)
 	}
 }
 
