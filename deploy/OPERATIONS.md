@@ -1139,7 +1139,12 @@ deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27           # the 
 deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27 vX.Y.Z    # or this one, verified as a release is
 ```
 
-What the host held since that backup is lost. The command
+What the host held since that backup is lost. When the named release has
+another major version of PostgreSQL, the database starts new, so set up the
+WAL archive again (below). The `deploy.sh` of 0.6.2 and older cannot change
+the major itself: its restore of 0.7.0 or later stops with "PostgreSQL does
+not start" and has put the new `deploy/` in place by then, so run the same
+command again and keep the volume. The command
 
 1. checks the backup before it changes anything: its checksums, and that
    its database, attachments and secrets decrypt and read to their end. A

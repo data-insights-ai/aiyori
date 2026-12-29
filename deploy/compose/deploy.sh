@@ -601,9 +601,14 @@ running_release() {
 }
 
 # restart_roles: a release failed after its stop and before its backup was
-# complete; nothing else changed, so the release before runs on.
+# complete; nothing else changed, so the release before runs on. One that
+# went on from an unfinished one has that backup already, and the host is
+# half changed.
 restart_roles() {
-	if compose start api work; then
+	if [ -n "$resumed" ]; then
+		compose start api work || :
+		echo "deploy.sh: the unfinished release could not go on (above): run release again, or deploy/compose/deploy.sh rollback $backup" >&2
+	elif compose start api work; then
 		echo "deploy.sh: release failed before its backup; the api and the work role run again, nothing changed" >&2
 	else
 		echo "deploy.sh: release failed before its backup and the api and the work role did not start again: deploy/compose/deploy.sh start" >&2
