@@ -193,6 +193,9 @@ func (rt *Server) Run(background func(string, func(context.Context) error), rela
 	})
 	background("outbox-relay", func(ctx context.Context) error {
 		defer close(relayed)
+		if !rt.awaitStart(ctx) {
+			return nil
+		}
 		err := relay.Start(ctx)
 		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
@@ -200,6 +203,24 @@ func (rt *Server) Run(background func(string, func(context.Context) error), rela
 	})
 	background("presence", rt.keepPresence)
 	background("presence-states", rt.ListenStates)
+}
+
+// awaitStart waits until the node runs; it returns false when ctx ended
+// first. Before that the node still has the in-memory broker it was built
+// with: what is published there counts as sent and reaches nobody. The node
+// only answers whether it is ready, so this asks it, until
+// https://github.com/bds421/rho-kit/issues/186 gives a signal.
+func (rt *Server) awaitStart(ctx context.Context) bool {
+	ask := time.NewTicker(5 * time.Millisecond)
+	defer ask.Stop()
+	for !rt.Node.Ready() {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-ask.C:
+		}
+	}
+	return true
 }
 
 // Disconnect ends every realtime connection of a disabled account on all
