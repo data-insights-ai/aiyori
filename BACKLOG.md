@@ -37,12 +37,6 @@ Decisions deliberately postponed, with the reason. Open work is in
   warning to the other admins when that admin leaves or the grant fails,
   matching people by an address Google confirms again, and the link and
   sync in the groups module.
-- **A settings change told once on the conversation's head** (ADR 0032)
-  instead of `channels.changed` to each member of a private one. Cost:
-  one publish per member, 100,000 for a company-wide channel.
-- **`<@here>` in a large conversation as one broadcast** on the head's
-  `last_broadcast_seq` instead of a personal mention per member online.
-  Cost: a mention row and a push per online member of the conversation.
 - **More countermeasures for trust rules** (docs/explanation/trust-rules.md): an injection
   probe on tool results that taints harder; an undo window for sent
   mail; a per-domain egress proxy for sandboxes, so a command or script
