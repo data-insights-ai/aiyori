@@ -20,7 +20,7 @@ import {
   trustedDevices,
 } from './identity';
 import { contextOf } from '../mls';
-import { type Ended, noteRevoked } from './ended';
+import { type Ended, noteEnded } from './ended';
 import { type LeafKey, type Seen, type Settled, type Standing, standing } from './leaf';
 import { type Leaving, endTrust, leavingOf } from './leaving';
 import { type PinBackup, type PinRecord, type PinRecords, mergePins, noPinBackup } from './pins';
@@ -35,9 +35,10 @@ export interface ChannelTrust {
   now: MlsContext;
   /** What a leaf of the group is in an epoch, or now when none is given. */
   leaf: (l: LeafKey, epoch?: number) => Standing;
-  /** Whether this device knew the leaf's key as revoked before the commit
-   * made from an epoch: only then did that commit come after it for sure. */
-  knewRevoked: (l: LeafKey, epoch: number) => boolean;
+  /** Whether this device knew the trust in the leaf's key as ended, by a
+   * revocation or its owner's changed identity key, before the commit made
+   * from an epoch: only then did that commit come after it for sure. */
+  knewEnded: (l: LeafKey, epoch: number) => boolean;
   /** The same as leaf for an epoch of another generation of the channel's group:
    * who only left since counts as that group's own record has them. */
   earlier: (group: string, l: LeafKey, epoch: number) => Promise<Standing>;
@@ -254,10 +255,8 @@ export class Trust {
       current,
       now: await contextOf(knownAuthentication(current)),
       leaf: (l, epoch) => standing(seen, settled, l, epoch),
-      knewRevoked: (l, epoch) => {
-        const key = `${l.userId}:${toBase64(l.signatureKey)}`;
-        return settled.revoked.has(key) && epoch >= (settled.since[key] ?? Infinity);
-      },
+      knewEnded: (l, epoch) =>
+        epoch >= (settled.since[`${l.userId}:${toBase64(l.signatureKey)}`] ?? Infinity),
       earlier: async (group, l, epoch) => {
         const now = standing(seen, settled, l);
         const was = now === 'untrusted' ? await this.seen(group) : {};
@@ -378,7 +377,14 @@ export class Trust {
       };
     }
     const people = new Set([...members].filter((u) => pins.has(u) && !doubted.has(u)));
-    const since = await noteRevoked(this.store, `revokedSince:${channelId}`, gone, roster.epoch);
+    const name = (d: Certified) => `${d.userId}:${d.signatureKey}`;
+    const over = Object.values(seen).filter((s) => !intact(s));
+    const since = await noteEnded(
+      this.store,
+      `revokedSince:${channelId}`,
+      { over: [...gone, ...over.map(name)], again: [...current.values()].map(name) },
+      roster.epoch,
+    );
     return this.channel(channelId, seen, current, { people, revoked: gone, since, intact });
   }
 }

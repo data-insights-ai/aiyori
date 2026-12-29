@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type * as account from '../account';
+import * as mls from '../mls';
 import { World, enroll, person, text } from '.';
 
 /** Alice and Bob in the channels' groups, which Alice made. */
@@ -30,4 +31,22 @@ export async function newDevice(
   await device.trust.pinSelf(p.userId, opened.identity.publicKey);
   await device.trust.restore(opened.pins);
   return device;
+}
+
+/** The person's sync reads who is in the channel and what was revoked, then
+ * goes offline before the commits it missed: the first call only checks
+ * the state it has. */
+export async function syncFails(p: Awaited<ReturnType<typeof person>>, channel: string) {
+  const commits = p.server.commits.bind(p.server);
+  vi.spyOn(p.server, 'commits')
+    .mockImplementationOnce(commits)
+    .mockRejectedValueOnce(new Error('offline'));
+  await expect(p.device.send(channel, text('lost'))).rejects.toThrow('offline');
+}
+
+/** The person gets another identity key, which nobody accepted yet. */
+export async function changeIdentity(w: World, p: { userId: string }) {
+  const keys = w.keys.get(p.userId);
+  if (!keys) throw new Error('no keys');
+  keys.identityKey = (await (await mls.ciphersuite()).signature.keygen()).publicKey;
 }

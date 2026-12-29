@@ -136,18 +136,6 @@ func (s *Service) page(ctx context.Context, c Channel, messages []Message, limit
 	return Page[MessageView]{Items: views, Next: page.Next}, nil
 }
 
-// RootOf refuses a thread root that was not found (err) or that is no
-// message of channelID to reply to (ErrNoThread), and a system message.
-func RootOf(root Message, err error, channelID uuid.UUID) error {
-	if err != nil || root.ChannelID != channelID || root.Reply() || root.Deleted() {
-		return ErrNoThread
-	}
-	if root.System != nil {
-		return ErrSystemMessage
-	}
-	return nil
-}
-
 // withSaved marks the views the caller saved, so a client shows each
 // message's save without loading the whole list.
 func (s *Service) withSaved(ctx context.Context, views []MessageView) error {

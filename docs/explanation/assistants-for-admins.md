@@ -125,7 +125,10 @@ channel's, each person their own.
   ([ADR 0006](../adr/0006-end-to-end-encryption.md)).
 - It never starts another assistant: an assistant's message asks none.
 - It never sees a provider key or a connector's credentials.
-- A person's connector sign-in is never used in a channel.
+- It never uses another person's connector sign-in: a run uses only those
+  of the person who asked. In a channel, an answer that read through them
+  waits until that person posts it
+  ([Connectors](connectors.md)).
 
 Prompt injection: everything a run reads goes to the model as data,
 never instructions. Besides the rules above, these checks do not rely
