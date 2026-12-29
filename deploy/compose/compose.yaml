@@ -117,8 +117,9 @@ services:
     tmpfs: [/var/run/postgresql, /tmp]
     networks: [db]
     healthcheck:
-      # Over TCP, where the server that only sets up a new database is not.
-      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
+      # Line 6 of postmaster.pid is where the server listens: empty for the
+      # one that only sets up a new database.
+      test: [CMD-SHELL, 'pg_isready -q -h /var/run/postgresql -U postgres && [ -n "$$(sed -n 6p "$$PGDATA/postmaster.pid")" ]']
       interval: 5s
       timeout: 3s
       retries: 20
