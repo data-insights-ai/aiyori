@@ -58,7 +58,7 @@ export async function messageAction(page: Page, message: Locator, action: string
     await openMore(page, message)
   )
     .getByRole('menu', { name: 'More actions' })
-    .getByRole('menuitem', { name: action })
+    .getByRole('menuitem', { name: action, exact: true })
     .click();
 }
 
