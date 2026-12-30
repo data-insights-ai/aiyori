@@ -6,10 +6,12 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -95,6 +97,79 @@ func TestTypingTheCommandStartsARunAsThePersonWhoTypedIt(t *testing.T) {
 	_, ok, err = w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "unknown"})
 	if ok || err != nil {
 		t.Errorf("a name no workflow has is another source's: %v %v", ok, err)
+	}
+}
+
+// A command typed in a thread asks and answers there, unless a step says
+// the channel, so the agent it asks reads that thread.
+func TestACommandTypedInAThreadRunsThere(t *testing.T) {
+	for mode, inThread := range map[string]bool{"": true, "run": true, "trigger": true, "beside": true, "none": false} {
+		w := newWorld(t)
+		root, err := w.chat.Post(w.as(w.member), w.channel, chat.NewMessage{ID: uuid.NewV7(), Markdown: "Which title?"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		agent, thread := w.outside.agent, ""
+		w.accounts.kinds[agent] = identity.KindService
+		w.chat.join(w.channel, agent)
+		if mode != "" {
+			thread = `,"thread":"` + mode + `"`
+		}
+		w.create(`{"trigger":{"kind":"command","command":"ask-grok"},"steps":[
+		  {"id":"a","kind":"agent","agentId":"` + agent.String() + `","instruction":"Help"` + thread + `},
+		  {"id":"say","kind":"post","text":"Said: {{steps.a.text}}"` + thread + `}]}`)
+		_, ok, err := w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "ask-grok", ThreadRootID: root.ID})
+		if err != nil || !ok {
+			t.Fatalf("%q: %v %v", mode, ok, err)
+		}
+		w.work()
+		asked := w.chat.posts[len(w.chat.posts)-1]
+		want := uuid.UUID{}
+		if inThread {
+			want = root.ID
+		}
+		if asked.root != want || !strings.Contains(asked.text, "Help") {
+			t.Fatalf("%q: asked %+v, want it in %s", mode, asked, want)
+		}
+		answerIn := asked.root
+		if !inThread {
+			answerIn = asked.id
+		}
+		w.agentPosts(answerIn, "the second")
+		if said := w.chat.posts[len(w.chat.posts)-1]; said.text != "Said: the second" || said.root != want {
+			t.Errorf("%q: said %+v, want it in %s", mode, said, want)
+		}
+	}
+}
+
+// Where another question to the agent waits in the command's thread, this
+// one goes to the top, and what the run says after it to the thread.
+func TestACommandsRunComesBackToItsThread(t *testing.T) {
+	w := newWorld(t)
+	root, err := w.chat.Post(w.as(w.member), w.channel, chat.NewMessage{ID: uuid.NewV7(), Markdown: "Which title?"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent := w.outside.agent
+	w.accounts.kinds[agent] = identity.KindService
+	w.chat.join(w.channel, agent)
+	w.create(`{"trigger":{"kind":"command","command":"ask-grok"},"steps":[
+	  {"id":"a","kind":"agent","agentId":"` + agent.String() + `","instruction":"Help"},
+	  {"id":"say","kind":"post","text":"Said: {{steps.a.text}}"}]}`)
+	for range 2 {
+		_, _, err := w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "ask-grok", ThreadRootID: root.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.work()
+	}
+	second := w.chat.posts[len(w.chat.posts)-1]
+	if second.root != (uuid.UUID{}) {
+		t.Fatalf("the second question: %+v, want it at the top", second)
+	}
+	w.agentPosts(second.id, "for the second")
+	if said := w.chat.posts[len(w.chat.posts)-1]; said.text != "Said: for the second" || said.root != root.ID {
+		t.Errorf("said %+v, want it in the command's thread", said)
 	}
 }
 

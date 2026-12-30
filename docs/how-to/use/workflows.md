@@ -171,7 +171,7 @@ answer is text and never chooses a channel, a person or a URL.
 channel unless you choose **Another channel** you may post in. The
 **Thread** of **Post a message**, **Start a poll** and **Ask an agent** is the channel, the
 thread of the trigger's message, or one thread for the whole run (the
-default).
+default). For a command typed in a thread, both are that thread.
 
 Only the **Instruction** instructs an assistant. Values from the trigger
 or earlier steps reach it as material, not as instructions.
@@ -375,6 +375,10 @@ example `/standup all green`, and send it. The text after the command is
 the run's input, which the steps read as the trigger's value
 `trigger.text`. The run starts as you; what it posts appears as its
 steps act.
+
+Typed in a thread, the run posts and asks there, unless a step's
+**Thread** is **In the channel**. An agent it asks then reads that thread,
+so you can ask about what was said without repeating it.
 
 Typing `/` lists the channel's commands. A workflow's command is listed
 with the workflow's name, after the built-in commands, those of
