@@ -27,6 +27,8 @@ test('a person signs in to a server and comes back to the callback page', async 
     .getByRole('region', { name: 'Your sign-ins' })
     .getByRole('button', { name: 'Connect Drive' })
     .click();
+  // The server sends the browser back: the app loads anew.
+  await page.waitForURL(/\/connectors\/callback/);
   await expect(page.getByText('Connected to Drive.')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('link', { name: 'Back to the connectors' }).click();
