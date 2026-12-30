@@ -42,7 +42,8 @@ give you more time.
 - **Mac:** open Aiyori in Safari and choose **File → Add to Dock**. Aiyori
   becomes an app of its own in the Dock, with its own notification
   settings, and receives push notifications also when its window is
-  closed and Safari is not running.
+  closed and Safari is not running. Its icon shows
+  [how many things ask for you](notifications.md#see-the-number-on-the-app-s-icon).
 - **Windows, Linux, and a Mac with Chrome or Edge:** choose the install
   icon in the address bar. The app runs in that browser: it receives push
   notifications while the browser runs, also with all its windows closed,

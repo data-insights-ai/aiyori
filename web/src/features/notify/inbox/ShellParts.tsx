@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { DndMenu } from '../availability';
 import { NotificationBell } from './NotificationBell';
+import { useAppBadge } from './inboxItems';
 import { useAlerts } from './useAlerts';
 import { usePhoneLayout } from '../../../ui/media';
 
@@ -20,9 +21,16 @@ export function NotifyBarItems({ me }: { me: string }) {
   );
 }
 
-/** Toasts and browser alerts for what arrives while the tab is open, and
- * the renewal of this browser's push subscription. It stays out of the
- * bar, which may render its items twice. */
+/** The number on the installed app's icon. A part of its own, so that alerts
+ * still come where it fails. */
+export function AppBadge({ me }: { me: string }) {
+  useAppBadge(me);
+  return null;
+}
+
+/** Toasts and browser alerts for what arrives while the tab is open, and the
+ * renewal of this browser's push subscription. It stays out of the bar,
+ * which may render its items twice. */
 export function NotifyAlerts({ me }: { me: string }) {
   const { t } = useTranslation();
   useAlerts(me);

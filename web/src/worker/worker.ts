@@ -7,6 +7,7 @@ import {
   alertOptions,
   closeRead,
   onlyCloses,
+  openCount,
   readAlerts,
   cacheName,
   localPath,
@@ -15,6 +16,7 @@ import {
   pushAlert,
   route,
   shellPath,
+  showOpen,
   staleCaches,
   updateMessage,
 } from './rules';
@@ -149,14 +151,17 @@ async function cached(request: Request): Promise<Response> {
   );
 }
 
-/** Shows the push's alert, then closes the ones read elsewhere: in this
- * order the browser sees that the push showed something. */
+/** Shows the push's alert, then closes the ones read elsewhere and sets the
+ * icon's number: in this order the browser sees that the push showed
+ * something. */
 async function pushed(data: unknown): Promise<void> {
   if (!onlyCloses(data)) {
     const alert = pushAlert(data);
     await worker.registration.showNotification(alert.title, alertOptions(alert));
   }
   await closeRead(worker.registration, readAlerts(data));
+  const open = openCount(data);
+  if (open !== undefined) await showOpen(open);
 }
 
 worker.addEventListener('push', (event) => {

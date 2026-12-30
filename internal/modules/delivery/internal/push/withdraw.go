@@ -31,9 +31,10 @@ func silent(sub delivery.Subscription) bool {
 }
 
 // Withdraw closes the alerts a person read on one device on their others
-// (delivery.Withdrawals' job): one push that shows nothing, to each browser
-// that may get one. What it does not reach is closed by the next alert,
-// which names the read ones too (pushPayload), so nothing is tried again.
+// (delivery.Withdrawals' job) and lowers the number on the app's icon
+// there: one push that shows nothing, to each browser that may get one.
+// What it does not reach is closed by the next alert, which names the read
+// ones too (pushPayload), so nothing is tried again.
 func (s *Service) Withdraw(ctx context.Context, userID uuid.UUID) error {
 	if s.Push == nil {
 		return nil
@@ -50,9 +51,17 @@ func (s *Service) Withdraw(ctx context.Context, userID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
+	if len(subs) > 0 && !slices.ContainsFunc(subs, silent) {
+		return nil // nothing to count for
+	}
+	contact, err := s.Directory.Contact(ctx, userID)
+	if err != nil {
+		return err
+	}
 	payload, err := json.Marshal(struct {
 		Read []uuid.UUID `json:"read"`
-	}{read})
+		Open *int        `json:"open,omitempty"`
+	}{read, s.open(ctx, userID, contact.Role)})
 	if err != nil {
 		return err
 	}

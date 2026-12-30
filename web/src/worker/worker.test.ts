@@ -122,6 +122,26 @@ test('after a takeover, a file of the previous build still comes from its cache'
   expect(store.match).toHaveBeenCalledTimes(2);
 });
 
+test('a push brings the number for the icon, none takes it away, and one without leaves it', async () => {
+  const app = {
+    setAppBadge: vi.fn(() => Promise.resolve()),
+    clearAppBadge: vi.fn(() => Promise.reject(new Error('not allowed'))),
+  };
+  vi.stubGlobal('navigator', app);
+  const push = (data: object) => play('push', { json: () => data });
+  await push({ title: 'Ben', open: 3 });
+  expect(app.setAppBadge).toHaveBeenCalledExactlyOnceWith(3);
+  await push({ title: 'Ben' });
+  await push({ title: 'Ben', open: '4' });
+  expect(app.setAppBadge).toHaveBeenCalledOnce();
+  expect(app.clearAppBadge).not.toHaveBeenCalled();
+  await push({ read: ['a'], open: 0 });
+  expect(app.clearAppBadge).toHaveBeenCalledOnce();
+  vi.stubGlobal('navigator', {});
+  await push({ title: 'Ben', open: 3 });
+  expect(scope.registration.showNotification).toHaveBeenCalledTimes(4);
+});
+
 test('a push shows its alert and closes the read ones; one that only closes shows nothing', async () => {
   const close = vi.fn();
   scope.registration.getNotifications.mockResolvedValue([{ data: { id: 'a' }, close }]);

@@ -233,3 +233,15 @@ test('texts that did not load offer to try again', async () => {
   renderGuarded();
   expect(await screen.findByRole('button', { name: 'retry' })).toBeInTheDocument();
 });
+
+test('a session that ended while the app was closed leaves no number on its icon', async () => {
+  resetIdentityMock(false);
+  const clearAppBadge = vi.fn(() => Promise.resolve());
+  Object.assign(navigator, { clearAppBadge });
+  onTestFinished(() => {
+    Reflect.deleteProperty(navigator, 'clearAppBadge');
+  });
+  renderGuarded();
+  expect(await screen.findByText('sign in')).toBeInTheDocument();
+  expect(clearAppBadge).toHaveBeenCalled();
+});

@@ -51,6 +51,25 @@ func TestInboxGathersWhatNeedsThePerson(t *testing.T) {
 	if len(in.Threads) != 1 || in.Threads[0].ThreadRootID != followed || in.Threads[0].Unread != 4 {
 		t.Errorf("threads = %+v, want the followed thread with its four unread replies, once", in.Threads)
 	}
+	open, err := h.Inbox.OpenItems(ada)
+	if err != nil || open != 5 {
+		t.Errorf("%d open items, %v; want the direct one, the mention, the thread, the reminder and the group's", open, err)
+	}
+}
+
+// The number for the app's icon counts one page of threads, as the web app
+// does (inboxItems.test.ts).
+func TestOpenItemsCountsOnePageOfThreads(t *testing.T) {
+	h := notifytest.NewHarness(t)
+	ada, adaID := h.Person()
+	general := h.Channel(adaID)
+	for range 51 {
+		h.Conversations.Threads = append(h.Conversations.Threads, notify.Thread{ChannelID: general, RootID: uuid.NewV7(), Unread: 1, LastReplyAt: h.Now})
+	}
+	open, err := h.Inbox.OpenItems(ada)
+	if err != nil || open != 50 {
+		t.Errorf("%d open items, %v; want 50", open, err)
+	}
 }
 
 func TestNotificationsArePagedAndOnlyTheRecipientReadsThem(t *testing.T) {

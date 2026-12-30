@@ -189,6 +189,9 @@ type Notifications interface {
 	SettingsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]notify.Settings, error)
 	// Inbox is the caller's inbox, which a digest lists.
 	Inbox(ctx context.Context) (inbox.Inbox, error)
+	// OpenItems is how many of its items ask for the caller, which a push
+	// brings the app's icon.
+	OpenItems(ctx context.Context) (int, error)
 }
 
 // Choice is a person's choice of push and digest, and the digest's

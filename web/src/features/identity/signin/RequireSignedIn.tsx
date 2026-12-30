@@ -16,6 +16,7 @@ import type { components } from '../../../api/schema.gen';
 import { loadTexts, textsLoaded } from '../../../i18n/i18n';
 import { ErrorText } from '../../../ui/ErrorText';
 import { clearShellCaches } from '../../../worker/register';
+import { showOpen } from '../../../worker/rules';
 import { forgetAccount, useAgreeWithTabs, useMe } from '..';
 import { forgetAfterSignIn, rememberAfterSignIn } from '../afterSignIn';
 import { forgetEntriesOf, forgetPersonalStorage } from './personalStorage';
@@ -24,7 +25,8 @@ type User = components['schemas']['User'];
 
 /** Renders its page for the signed-in person; sends anyone else to sign
  * in, and forgets the account then, as signing out does (the app worker's
- * caches, the person's entries in localStorage, every query, realtime): a session that ended or was ended
+ * caches, the number on the installed app's icon, the person's entries in
+ * localStorage, every query, realtime): a session that ended or was ended
  * elsewhere leaves nothing behind either.
  * Started without a connection, the query waits for one, and the page
  * shows `offline` meanwhile, which needs only the texts sign-in loaded.
@@ -47,6 +49,7 @@ export function RequireSignedIn({
   useEffect(() => {
     if (!signedOut) return;
     void clearShellCaches().catch(() => undefined);
+    void showOpen(0);
     forgetPersonalStorage();
     void forgetAccount(queryClient, true);
   }, [signedOut, queryClient]);

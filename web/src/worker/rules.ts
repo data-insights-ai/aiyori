@@ -111,6 +111,23 @@ export async function closeRead(
   }
 }
 
+/** Shows on the installed app's icon how many items ask for the person;
+ * none takes the number away. Only an installed app has such an icon, and
+ * Safari's shows the number once notifications are allowed; a browser that
+ * cannot, or may not, leaves the icon as it is. */
+export function showOpen(open: number): Promise<void> {
+  const app = navigator as Partial<Pick<Navigator, 'setAppBadge' | 'clearAppBadge'>>;
+  const shown = open > 0 ? app.setAppBadge?.(open) : app.clearAppBadge?.();
+  return (shown ?? Promise.resolve()).catch(() => undefined);
+}
+
+/** The number for the icon, which a push brings; none from a server that
+ * could not count. */
+export function openCount(data: unknown): number | undefined {
+  const open = (data as { open?: unknown } | null)?.open;
+  return typeof open === 'number' && Number.isInteger(open) && open >= 0 ? open : undefined;
+}
+
 /** The page asks the waiting worker to take over (the update notice). */
 export const updateMessage = 'aiyori.update';
 /** The worker has a tab show the page of an opened alert (useRenewPush). */

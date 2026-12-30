@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -59,6 +60,7 @@ func (h *harness) alerted(o *deliverytest.Outside, anna, dm uuid.UUID) (message 
 type payload struct {
 	ID   string   `json:"id"`
 	Read []string `json:"read"`
+	Open *int     `json:"open"`
 }
 
 func told(t *testing.T, p deliverytest.Pushed) payload {
@@ -102,12 +104,41 @@ func TestReadingClosesTheAlertsOnTheOtherDevices(t *testing.T) {
 	if !slices.Equal(got, []string{chrome, firefox}) {
 		t.Errorf("withdrew from %v, want the browsers that may show nothing for a push", got)
 	}
-	if payload != `{"read":["`+alert+`"]}` {
+	if payload != `{"read":["`+alert+`"],"open":0}` {
 		t.Errorf("payload %s", payload)
 	}
 	h.Deliver(notify.Seen{UserID: anna, ChannelID: dm, UpTo: message})
 	if got, _ := h.withdraw(o); got != nil {
 		t.Errorf("read again, withdrew again from %v", got)
+	}
+}
+
+// A push brings the number for the app's icon: what asks for the person,
+// and no channel that is only unread. Reading lowers it on the others.
+func TestAPushCountsWhatAsksForThePerson(t *testing.T) {
+	h := newHarness(t)
+	o := h.Outside()
+	_, anna := h.reader(o, chrome)
+	dm := h.Channel(anna)
+	h.Conversations.Pending = []notify.Conversation{{ChannelID: dm, Direct: true}, {ChannelID: h.Channel(anna)}}
+	h.Conversations.Threads = []notify.Thread{{ChannelID: h.Channel(anna), RootID: uuid.NewV7(), Unread: 4}}
+	_, ben := h.Person()
+	message := h.Message(dm, ben, notify.Recipient{UserID: anna, Source: notify.SourceDirect})
+	h.Deliver(message)
+	h.SendPushes()
+	pushed := o.Pushed()
+	if len(pushed) != 1 {
+		t.Fatalf("pushed %+v", pushed)
+	}
+	if got := told(t, pushed[0]).Open; got == nil || *got != 2 {
+		t.Errorf("payload %s, want the direct conversation and the thread counted", pushed[0].Payload)
+	}
+
+	h.Conversations.Pending = nil
+	h.Deliver(notify.Seen{UserID: anna, ChannelID: dm, UpTo: message.MessageID})
+	_, payload := h.withdraw(o)
+	if !strings.HasSuffix(payload, `"open":1}`) {
+		t.Errorf("payload %s, want the thread alone counted", payload)
 	}
 }
 
