@@ -43,14 +43,26 @@ async function open(page: Page, url: string) {
   }, url);
 }
 
-const bob = (page: Page, markdown: string) =>
+/** The id of the newest message of #general, or of the thread under root. */
+const newestId = (page: Page, root?: string) =>
   page.evaluate(
-    ({ channel, markdown }) => {
-      (
-        window as unknown as { mockMessageFromBob: (c: string, m: string) => void }
-      ).mockMessageFromBob(channel, markdown);
+    async (path) => {
+      const list = await fetch(`/api/v1/${path}`);
+      return ((await list.json()) as { items: { id: string }[] }).items[0]?.id ?? '';
     },
-    { channel: general, markdown },
+    root === undefined ? `channels/${general}/messages` : `messages/${root}/replies`,
+  );
+
+const bob = (page: Page, markdown: string, threadRootId?: string) =>
+  page.evaluate(
+    ({ channel, markdown, threadRootId }) => {
+      (
+        window as unknown as {
+          mockMessageFromBob: (c: string, m: string, o: { threadRootId?: string }) => void;
+        }
+      ).mockMessageFromBob(channel, markdown, threadRootId ? { threadRootId } : {});
+    },
+    { channel: general, markdown, threadRootId },
   );
 
 test('a long channel renders what is in view and keeps the place when older messages load', async ({
@@ -131,6 +143,80 @@ test('a link to the first of a few tall messages ends with it in view', async ({
   const target = feed(page).getByRole('article').filter({ hasText: 'Before we tag it' });
   await expect(target).toBeFocused();
   await expect(target).toBeInViewport();
+});
+
+test('a message opened from its notification does not hold back the ones after it', async ({
+  page,
+}) => {
+  await join(page, 'Ada');
+  await fill(page, 40);
+  await bob(page, 'Are you there?');
+  await open(page, `/channels/${general}?message=${await newestId(page)}`);
+  await expect(feed(page).getByText('Are you there?')).toBeInViewport();
+  for (let i = 1; i <= 15; i++) {
+    await bob(page, `More ${String(i)}`);
+    await expect(feed(page).getByText(`More ${String(i)}`, { exact: true })).toBeInViewport();
+  }
+});
+
+test('a message opened from its notification where all is in view does not hold back the ones after it', async ({
+  page,
+}) => {
+  await join(page, 'Ada');
+  // The conversation is open at its end already.
+  await fill(page, 40);
+  await open(page, `/channels/${general}`);
+  await bob(page, 'Are you there?');
+  await expect(feed(page).getByText('Are you there?')).toBeInViewport();
+  const id = await newestId(page);
+  await open(page, `/channels/${general}?message=${id}`);
+  await expect(feed(page).locator('article:focus')).toContainText('Are you there?');
+  for (let i = 1; i <= 6; i++) {
+    await bob(page, `More ${String(i)}`);
+    await expect(feed(page).getByText(`More ${String(i)}`, { exact: true })).toBeInViewport();
+  }
+
+  // A thread shorter than its frame, which nothing scrolls.
+  await bob(page, 'A reply', id);
+  const reply = await newestId(page, id);
+  await open(page, `/channels/${general}?thread=${id}&message=${reply}`);
+  const replies = page.getByRole('feed', { name: 'Replies' });
+  await expect(replies.getByRole('article').filter({ hasText: 'A reply' })).toBeFocused();
+  for (let i = 1; i <= 20; i++) {
+    await bob(page, `Reply ${String(i)}`, id);
+    await expect(replies.getByText(`Reply ${String(i)}`, { exact: true })).toBeInViewport();
+  }
+});
+
+test('from a message opened by link, "Jump to newest" goes there and stays', async ({ page }) => {
+  await join(page, 'Ada');
+  await fill(page, 30);
+  const id = await newestId(page);
+  await fill(page, 15);
+  await open(page, `/channels/${general}?message=${id}`);
+  await expect(feed(page).locator('article:focus')).toContainText('Message 30');
+  await page.getByRole('button', { name: 'Jump to newest' }).click();
+  await expect(feed(page).getByText('Message 15', { exact: true }).last()).toBeInViewport();
+  await bob(page, 'And on');
+  await expect(feed(page).getByText('And on')).toBeInViewport();
+});
+
+test('a short thread opened by link follows its end when the keyboard takes room', async ({
+  page,
+}) => {
+  await join(page, 'Ada');
+  await page.waitForURL('/');
+  for (let i = 1; i <= 6; i++) await bob(page, `Reply ${String(i)}`, welcome);
+  await open(
+    page,
+    `/channels/${general}?thread=${welcome}&message=${await newestId(page, welcome)}`,
+  );
+  const replies = page.getByRole('feed', { name: 'Replies' });
+  await expect(replies.getByRole('article').filter({ hasText: 'Reply 6' })).toBeFocused();
+  const size = page.viewportSize();
+  if (size) await page.setViewportSize({ ...size, height: size.height - 300 });
+  await bob(page, 'One more', welcome);
+  await expect(replies.getByText('One more')).toBeInViewport();
 });
 
 test('a draft being edited stays, with its focus, while the reader scrolls away and back', async ({

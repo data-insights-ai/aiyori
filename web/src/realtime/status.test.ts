@@ -145,3 +145,36 @@ test.each([
   shown.stop();
   stop();
 });
+
+// The network that dropped the connection may have taken along the answer
+// of a read that waits, and its event is not told twice.
+test.each([
+  ['a read still waiting', 2],
+  ['a first load still waiting', 1],
+])('when the connection comes back, %s is asked again', async (_, hangs) => {
+  vi.useRealTimers();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const stop = keepQueriesCurrent(queryClient);
+  connectionUp();
+  let asked = 0;
+  const shown = new QueryObserver(queryClient, {
+    queryKey: ['page'],
+    queryFn: () =>
+      ++asked === hangs ? new Promise<string>(() => undefined) : `answer ${String(asked)}`,
+  });
+  const leave = shown.subscribe(() => undefined);
+  if (hangs === 2) {
+    await vi.waitFor(() => {
+      expect(shown.getCurrentResult().data).toBe('answer 1');
+    });
+    void queryClient.invalidateQueries({ queryKey: ['page'] });
+  }
+  expect(asked).toBe(hangs);
+
+  connectionUp();
+  await vi.waitFor(() => {
+    expect(shown.getCurrentResult().data).toBe(`answer ${String(hangs + 1)}`);
+  });
+  leave();
+  stop();
+});
