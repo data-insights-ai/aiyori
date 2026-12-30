@@ -187,3 +187,32 @@ func TestAToolThatDraftsAsksNothingAndIsNoVisitors(t *testing.T) {
 		t.Errorf("a visitor has %v", offered)
 	}
 }
+
+// The rules on the person's own data come only with a tool of theirs that
+// the run keeps: a write in another conversation is judged by its own.
+func TestTheRulesOnOwnDataComeWithAToolOfTheirs(t *testing.T) {
+	own := module.AssistantTool{Name: "calendar_read"}
+	judged := module.AssistantTool{Name: "create_there", Judged: true}
+	if !own.OwnData() || !judged.OwnData() {
+		t.Fatal("both act on the person's own data")
+	}
+	kept := func(names ...string) map[string]Tool {
+		set := map[string]Tool{}
+		for _, n := range names {
+			set[n] = Tool{}
+		}
+		return set
+	}
+	for name, c := range map[string]struct {
+		set  map[string]Tool
+		want string
+	}{
+		"judged alone": {kept("create_there"), ""},
+		"own data":     {kept("calendar_read", "create_there"), ModuleToolRules},
+		"left out":     {kept(), ""},
+	} {
+		if got := RulesOf([]module.AssistantTool{own, judged}, c.set); got != c.want {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}

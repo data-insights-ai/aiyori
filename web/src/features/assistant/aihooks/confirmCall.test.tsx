@@ -250,3 +250,11 @@ test('a tool without words of its own shows what it is called with', async () =>
   expect(await screen.findByText(/wants to use the tool schedule_task/)).toBeInTheDocument();
   expect(screen.getByText('Post the news')).toBeInTheDocument();
 });
+
+test("another tool's fields show as they came, whatever their names mean elsewhere", async () => {
+  const edits = [{ op: 'replace', path: '/etc/x', find: 'a', text: 'b' }, null];
+  confirming('crm_import', { formulas: 'x', start: '5', replyAll: 'all', edits });
+  expect(await screen.findByText(JSON.stringify(edits))).toBeInTheDocument();
+  for (const shown of ['formulas', 'x', 'start', '5', 'replyAll', 'all', 'edits'])
+    expect(screen.getByText(shown)).toBeInTheDocument();
+});

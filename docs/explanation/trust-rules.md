@@ -48,7 +48,8 @@ sharing to the public or outside the organization, permanent deletion
 (a module's declaration or `destructiveHint: true`), payments, and
 spreadsheet formulas (`formulas` of `sheets_edit` and
 `drive_create_file`). `ask_person`, a script reading the conversation
-with a key, and a task others read always ask; so does a
+with a key, a document an assistant creates in another conversation
+(`create_document_in_channel`), and a task others read always ask; so does a
 `propose_skill` that tells people outside the conversation, whatever
 the rules.
 

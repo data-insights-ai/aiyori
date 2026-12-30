@@ -108,7 +108,9 @@ function Decide({ confirmation, author }: { confirmation: AssistantConfirmation;
         <p>{t('hooks.confirm.runFiles', { count: input.files.length })}</p>
       ) : null}
       {tool === 'web_fetch' ? <p className="msg-answer-url">{text(input.url)}</p> : null}
-      {writes.has(tool) || !described.has(tool) ? <CallInput tool={tool} input={input} /> : null}
+      {writes.has(tool) || !described.has(tool) ? (
+        <CallInput tool={tool} input={input} plain={!writes.has(tool)} />
+      ) : null}
       <AlwaysAllow id={`${id}-always`} choices={allow} onChange={setAlways} />
       <Toolbar>
         {choices.map((c) => (

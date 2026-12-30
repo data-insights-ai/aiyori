@@ -60,15 +60,25 @@ const str = (v: unknown): string =>
  * words: a recipient, a text, a time or an edit the person did not ask
  * for shows before it is made. Formulas come with a warning, since one
  * can load a web address and send the spreadsheet's data with it. A
- * field this list does not know shows as it came.
+ * field this list does not know shows as it came, and so does every field
+ * of a `plain` call: another tool (a connector's) may mean something else
+ * by the same name.
  */
-export function CallInput({ tool, input }: { tool: string; input: Input }) {
+export function CallInput({
+  tool,
+  input,
+  plain = false,
+}: {
+  tool: string;
+  input: Input;
+  plain?: boolean;
+}) {
   const { t } = useTranslation();
-  const fields = order.filter((k) => input[k] !== undefined);
-  const others = Object.keys(input).filter((k) => !known.has(k));
+  const fields = plain ? [] : order.filter((k) => input[k] !== undefined);
+  const others = Object.keys(input).filter((k) => plain || !known.has(k));
   return (
     <>
-      {input.formulas === true && (
+      {!plain && input.formulas === true && (
         <Notice tone="warn">
           <NoticeText>
             <NoticeTitle>{t('hooks.confirm.formulas')}</NoticeTitle>
