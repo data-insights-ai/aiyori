@@ -72,7 +72,7 @@ func (s *Store) Covered(_ context.Context, messageID uuid.UUID, held chat.Held) 
 func (s *Store) KeepDeleted(_ context.Context, messageID, by uuid.UUID, at time.Time) error {
 	defer s.lock()()
 	if _, ok := s.data.held[messageID]; !ok {
-		deletion := records.Deletion{By: by, At: at, Cards: s.data.messages[messageID].Cards}
+		deletion := records.Deletion{By: by, At: at, Cards: s.data.messages[messageID].Cards, Command: s.data.messages[messageID].Command}
 		s.data.held[messageID] = heldMessage{deletion: deletion, versions: slices.Clone(s.data.versions[messageID])}
 	}
 	// Its reactions, acknowledgements and answers leave the chat for the hold.

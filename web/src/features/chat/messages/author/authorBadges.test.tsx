@@ -2,20 +2,20 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 
-import { api } from '../../../api/client';
-import { createQueryClient } from '../../../app/queryClient';
-import { SignedInTopics } from '../../../realtime/useTopic';
-import { mockReleaseHelper } from '../../assistant/mocks/assistants';
-import { resetIdentityMock } from '../../identity/mocks/identity';
-import { seededAccount } from '../../integrations/mocks/integrationAccounts';
+import { api } from '../../../../api/client';
+import { createQueryClient } from '../../../../app/queryClient';
+import { SignedInTopics } from '../../../../realtime/useTopic';
+import { mockReleaseHelper } from '../../../assistant/mocks/assistants';
+import { resetIdentityMock } from '../../../identity/mocks/identity';
+import { seededAccount } from '../../../integrations/mocks/integrationAccounts';
 import {
   mockAgentHost,
   mockRuntimeChanged,
   researchAgent,
   webhookHosts,
-} from '../../invocations/mocks/agents';
-import { me } from '../mocks/chatState';
-import { renderPage } from '../testing';
+} from '../../../invocations/mocks/agents';
+import { me } from '../../mocks/chatState';
+import { renderPage } from '../../testing';
 import { AutomationBadge, KindBadge } from './AuthorBadges';
 
 test("a person's own agent outside reads as theirs, without a host until it can be asked", async () => {

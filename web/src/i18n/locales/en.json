@@ -736,6 +736,8 @@
       "sealedElsewhere": "End-to-end encrypted: it opens in the conversation.",
       "agentLogged": "Every call of an agent is logged.",
       "byWorkflow": "by workflow {{name}}",
+      "commandAsked": "What the workflow asked",
+      "commandTyped": "{{name}} typed",
       "automationLabel": "{{name}}, by workflow {{workflow}}, at {{time}}",
       "agent": "Agent",
       "agentOf": "Agent of {{name}}",

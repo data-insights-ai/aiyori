@@ -108,7 +108,7 @@ func (s *Store) MarkDeleted(_ context.Context, id uuid.UUID, at time.Time) error
 	m := s.data.messages[id]
 	m.DeletedAt = &at
 	m.Answer.Steps = nil
-	m.Cards = nil
+	m.Cards, m.Command = nil, nil
 	s.data.messages[id] = m
 	return nil
 }

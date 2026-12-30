@@ -736,6 +736,8 @@
       "sealedElsewhere": "Ende-zu-Ende-verschlüsselt: Die Nachricht öffnet sich in der Unterhaltung.",
       "agentLogged": "Jeder Aufruf eines Agenten wird protokolliert.",
       "byWorkflow": "durch Workflow {{name}}",
+      "commandAsked": "Was der Workflow gefragt hat",
+      "commandTyped": "{{name}} hat eingegeben",
       "automationLabel": "{{name}}, durch Workflow {{workflow}}, um {{time}}",
       "agent": "Agent",
       "agentOf": "Agent von {{name}}",

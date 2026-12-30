@@ -15,6 +15,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -159,12 +160,12 @@ func (s *Service) Start(ctx context.Context, workflowID uuid.UUID, text string) 
 // may post, unless the workflow paused there. A channel's workflow
 // starts in its own channel, whatever channelID says.
 func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, text string) (Detail, error) {
-	return s.startIn(ctx, workflowID, channelID, uuid.UUID{}, text)
+	return s.startIn(ctx, workflowID, channelID, module.SlashRun{Arguments: text})
 }
 
-// startIn is StartIn by a command typed in the thread of channelID, zero for
-// none.
-func (s *Service) startIn(ctx context.Context, workflowID, channelID, thread uuid.UUID, text string) (Detail, error) {
+// startIn is StartIn by a command as it was typed: its name, empty for a
+// start that typed none, its thread and its text.
+func (s *Service) startIn(ctx context.Context, workflowID, channelID uuid.UUID, run module.SlashRun) (Detail, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return Detail{}, err
@@ -173,8 +174,11 @@ func (s *Service) startIn(ctx context.Context, workflowID, channelID, thread uui
 	if err != nil {
 		return Detail{}, err
 	}
-	data := commandData(w, p.UserID, text)
-	if thread != (uuid.UUID{}) && !w.Personal() {
+	data := commandData(w, p.UserID, run.Arguments)
+	if err := s.keepTyped(ctx, w, p.UserID, run.Name, data); err != nil {
+		return Detail{}, err
+	}
+	if thread := run.ThreadRootID; thread != (uuid.UUID{}) && !w.Personal() {
 		// A message that takes no replies would lose the workflow its place.
 		if err := s.p.Chat.CanPost(ctx, w.ChannelID, chat.NewMessage{ThreadRootID: thread}); err != nil {
 			return Detail{}, forbidden(err)
@@ -233,4 +237,39 @@ func commandData(w workflows.Workflow, person uuid.UUID, text string) map[string
 		data["trigger.text"] = text
 	}
 	return data
+}
+
+// keepTyped keeps in data the command a person typed and w's name, as
+// they are now: what a message shows under the person's name never follows
+// a later change of the workflow. A button, the API and an agent type none.
+func (s *Service) keepTyped(ctx context.Context, w workflows.Workflow, by uuid.UUID, name string, data map[string]string) error {
+	if name == "" {
+		return nil
+	}
+	kinds, err := s.p.Accounts.Kinds(ctx, []uuid.UUID{by})
+	if err == nil && kinds[by] == identity.KindPerson {
+		data[commandName], data[commandWorkflow] = name, w.Name
+	}
+	return err
+}
+
+// typed is the command a person typed that the run comes from, for what
+// the run's first agent step posts in place: the question or the answer
+// there says who typed what. Nil in any other place, whose readers did not
+// see it typed, without one kept for others (keepTyped), once a message
+// shows it, and once the person's account was erased.
+func typed(a act, place uuid.UUID) *chat.Command {
+	name := a.r.Data[commandName]
+	if name == "" || a.r.StartedBy == (uuid.UUID{}) || a.r.Data["trigger.place"] != place.String() || a.r.Data[commandShown] != "" {
+		return nil
+	}
+	text := strings.TrimSpace("/" + name + " " + a.r.Data["trigger.text"])
+	return &chat.Command{UserID: a.r.StartedBy, Text: text, Workflow: a.r.Data[commandWorkflow]}
+}
+
+// noteShown keeps in values that a message in place shows the command.
+func noteShown(a act, place uuid.UUID, values map[string]string) {
+	if typed(a, place) != nil {
+		values[commandShown] = "true"
+	}
 }

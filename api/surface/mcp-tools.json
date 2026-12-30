@@ -723,6 +723,9 @@
                       },
                       "type": "array"
                     },
+                    "command": {
+                      "type": "string"
+                    },
                     "deleted": {
                       "type": "boolean"
                     },
@@ -958,6 +961,9 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "command": {
+                    "type": "string"
                   },
                   "deleted": {
                     "type": "boolean"
@@ -3905,6 +3911,9 @@
                 },
                 "type": "array"
               },
+              "command": {
+                "type": "string"
+              },
               "deleted": {
                 "type": "boolean"
               },
@@ -4288,6 +4297,9 @@
                 },
                 "type": "array"
               },
+              "command": {
+                "type": "string"
+              },
               "deleted": {
                 "type": "boolean"
               },
@@ -4511,6 +4523,9 @@
                 "type": "object"
               },
               "type": "array"
+            },
+            "command": {
+              "type": "string"
             },
             "deleted": {
               "type": "boolean"
@@ -4828,6 +4843,9 @@
                 },
                 "type": "array"
               },
+              "command": {
+                "type": "string"
+              },
               "deleted": {
                 "type": "boolean"
               },
@@ -5042,6 +5060,9 @@
                 "type": "object"
               },
               "type": "array"
+            },
+            "command": {
+              "type": "string"
             },
             "deleted": {
               "type": "boolean"
@@ -5473,6 +5494,9 @@
                     },
                     "type": "array"
                   },
+                  "command": {
+                    "type": "string"
+                  },
                   "deleted": {
                     "type": "boolean"
                   },
@@ -5766,6 +5790,9 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "command": {
+                    "type": "string"
                   },
                   "deleted": {
                     "type": "boolean"

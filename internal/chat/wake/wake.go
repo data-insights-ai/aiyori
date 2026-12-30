@@ -40,6 +40,8 @@ type Request struct {
 	Person identity.Principal
 	Asked  chat.Asking
 	Wake   wakes.Wake
+	// Command is the command a workflow's wake comes from, if one.
+	Command *chat.Command
 }
 
 // WakeAssistant opens a queued answer of an assistant where r says and
@@ -192,7 +194,7 @@ func Open(ctx context.Context, k chat.Kernel, tx chat.Store, events *chat.Events
 	}
 	reply := chat.Message{
 		ID: r.ReplyID, ChannelID: c.ID, AuthorID: r.AssistantID, CreatedAt: at,
-		ThreadRootID: r.ThreadRootID, Answer: answer,
+		ThreadRootID: r.ThreadRootID, Answer: answer, Command: r.Command,
 	}
 	wake, by, err := causedBy(ctx, tx, r)
 	if err != nil {

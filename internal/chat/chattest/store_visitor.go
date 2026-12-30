@@ -12,12 +12,18 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 )
 
+// concerns says whether m goes with the visitor: its own message, an answer
+// to it, or one that shows a command it typed.
+func concerns(m chat.Message, visitorID uuid.UUID) bool {
+	return m.AuthorID == visitorID || m.Answer.For == visitorID || m.Command != nil && m.Command.UserID == visitorID
+}
+
 // VisitorMessages implements chat.Store.
 func (s *Store) VisitorMessages(_ context.Context, visitorID uuid.UUID, held chat.Held, after uuid.UUID, limit int) ([]records.ExpiredRoot, error) {
 	defer s.lock()()
 	var out []records.ExpiredRoot
 	for _, m := range s.data.messages {
-		if (m.AuthorID == visitorID || m.Answer.For == visitorID) && m.ID.Compare(after) > 0 && !s.threadHeld(m.ID, held) {
+		if concerns(m, visitorID) && m.ID.Compare(after) > 0 && !s.threadHeld(m.ID, held) {
 			out = append(out, records.ExpiredRoot{ID: m.ID, ChannelID: m.ChannelID})
 		}
 	}
@@ -92,7 +98,7 @@ func (s *Store) ForgetMember(_ context.Context, userID uuid.UUID, _ chat.Held) (
 // VisitorTrace implements chat.Store.
 func (s *Store) VisitorTrace(_ context.Context, visitorID uuid.UUID, held chat.Held) ([]records.ExpiredRoot, error) {
 	defer s.lock()()
-	by := func(m chat.Message) bool { return m.AuthorID == visitorID || m.Answer.For == visitorID }
+	by := func(m chat.Message) bool { return concerns(m, visitorID) }
 	var out []records.ExpiredRoot
 	for _, m := range s.data.messages {
 		root, ok := s.data.messages[m.ThreadRootID]

@@ -28,23 +28,29 @@ func visitorMessages(t *testing.T, s Store) {
 	kept := post(t, s, general.ID, visitor, uuid.UUID{}, 5)
 	inMine := post(t, s, mine.ID, visitor, uuid.UUID{}, 6)
 	post(t, s, general.ID, ada, uuid.UUID{}, 7)
+	shown := chat.Message{ID: uuid.NewV7(), ChannelID: general.ID, AuthorID: bot, CreatedAt: at(8),
+		Command: &chat.Command{UserID: visitor, Text: "/deploy now", Workflow: "Deploy"}}
+	if err := s.InsertMessage(ctx, shown); err != nil {
+		t.Fatal(err)
+	}
+	followUp := post(t, s, general.ID, ada, shown.ID, 9)
 	held := chat.Held{{ID: uuid.NewV7(), Custodians: []uuid.UUID{visitor}, From: at(5), To: at(6)}}
 	got := must(s.VisitorMessages(ctx, visitor, held, uuid.UUID{}, 10))(t)
-	want := []uuid.UUID{asked.ID, answered.ID, inMine.ID}
+	want := []uuid.UUID{asked.ID, answered.ID, inMine.ID, shown.ID}
 	if ids := rootIDs(got); !sameSet(ids, want) {
-		t.Errorf("the visitor's messages and answers, without the held one: %v, want %v", ids, want)
+		t.Errorf("the visitor's messages, answers and commands, without the held one: %v, want %v", ids, want)
 	}
 	for _, r := range got {
 		if r.ID == inMine.ID && r.ChannelID != mine.ID {
 			t.Errorf("with its channel: %+v", r)
 		}
 	}
-	if ids := rootIDs(must(s.VisitorMessages(ctx, visitor, held, answered.ID, 10))(t)); !slices.Equal(ids, []uuid.UUID{inMine.ID}) {
-		t.Errorf("those behind the answer: %v, want %v", ids, inMine.ID)
+	if ids := rootIDs(must(s.VisitorMessages(ctx, visitor, held, answered.ID, 10))(t)); !slices.Equal(ids, []uuid.UUID{inMine.ID, shown.ID}) {
+		t.Errorf("those behind the answer: %v, want %v and %v", ids, inMine.ID, shown.ID)
 	}
 	trace := must(s.VisitorTrace(ctx, visitor, held))(t)
-	if ids := rootIDs(trace); !sameSet(ids, []uuid.UUID{asked.ID, answered.ID, reply.ID, inMine.ID}) {
-		t.Errorf("the trace with the thread it started, without the held %v: %v", kept.ID, ids)
+	if ids := rootIDs(trace); !sameSet(ids, []uuid.UUID{asked.ID, answered.ID, reply.ID, inMine.ID, shown.ID, followUp.ID}) {
+		t.Errorf("the trace with the threads they start, without the held %v: %v", kept.ID, ids)
 	}
 	if got := must(s.ChannelsCreatedBy(ctx, visitor))(t); len(got) != 1 || got[0] != mine.ID {
 		t.Errorf("the channels the visitor created: %v", got)

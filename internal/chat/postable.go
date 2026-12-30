@@ -334,6 +334,9 @@ type NewMessage struct {
 	// on their behalf; only the workflows module sets it, for the person
 	// whose workflow it runs, never the API.
 	Automation *Automation
+	// Command is the command that set the message off; only the workflows
+	// module sets it, never the API.
+	Command *Command
 	// Run is the workflow run that posts the message, which the answers it
 	// asks for are an effect of; only the workflows module sets it, never
 	// the API.

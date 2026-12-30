@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -24,10 +25,15 @@ import (
 // deploy is a confirmed copy of a registered command.
 func (w *world) deploy(visibility string) workflows.Workflow {
 	w.t.Helper()
+	return w.deployWith(deployCommand(visibility))
+}
+
+func (w *world) deployWith(def string) workflows.Workflow {
+	w.t.Helper()
 	w.accounts.mu.Lock()
 	w.accounts.admins = map[uuid.UUID]bool{w.admin: true}
 	w.accounts.mu.Unlock()
-	wf := w.workspace(deployCommand(visibility))
+	wf := w.workspace(def)
 	if _, err := w.defs.Confirm(w.as(w.admin), wf.ID, &wf.Version); err != nil {
 		w.t.Fatal(err)
 	}
@@ -219,5 +225,34 @@ func TestACopiedCommandShowsItsOwnHint(t *testing.T) {
 	i := slices.IndexFunc(listed, func(c module.SlashCommand) bool { return c.Name == "deploy" })
 	if err != nil || i < 0 || listed[i].ArgumentHint != "[branch]" {
 		t.Errorf("menu %+v %v; want /deploy [branch]", listed, err)
+	}
+}
+
+// A command answered to the caller alone stays theirs: what an agent asked
+// after the answer posts shows a public one, never a private one.
+func TestAnAgentAskedByAPrivateCommandShowsItToNobody(t *testing.T) {
+	for visibility, shows := range map[string]bool{"public": true, "private": false} {
+		w := newWorld(t)
+		agent := w.outside.agent
+		w.accounts.mu.Lock()
+		w.accounts.kinds[agent] = identity.KindService
+		w.accounts.mu.Unlock()
+		w.chat.join(w.channel, agent)
+		wf := w.deployWith(strings.Replace(deployCommand(visibility), `{"id":"after","kind":"post","text":"after"}`,
+			`{"id":"after","kind":"agent","agentId":"`+agent.String()+`","instruction":"Check it"}`, 1))
+		w.integrations.Answer = integrations.CallOutcome{Delivered: true, StatusCode: 200, Answer: []byte(`{"text":"Deployed"}`)}
+		w.chat.join(w.channel, wf.AccountID)
+		_, _, err := w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "deploy", Arguments: "prod"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.work()
+		posts := w.chat.posted()
+		if len(posts) == 0 {
+			t.Fatalf("%s: nothing asked: %+v", visibility, w.onlyRun(wf).Run)
+		}
+		if asked := posts[len(posts)-1]; !strings.Contains(asked.text, "Check it") || (asked.command != nil) != shows {
+			t.Errorf("%s: asked %+v, command %+v", visibility, asked, asked.command)
+		}
 	}
 }

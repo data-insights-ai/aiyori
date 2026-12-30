@@ -90,11 +90,13 @@ type HeldParts struct {
 }
 
 // Deletion is who deleted a message a hold kept, and when, with the cards
-// the delete took from the message (its versions stay apart).
+// and the command the delete took from the message (its versions stay apart).
 type Deletion struct {
 	By    uuid.UUID
 	At    time.Time
 	Cards []rich.Card
+	// Command is the command the message came from.
+	Command *chat.Command
 }
 
 // HeldCounts is what the holds keep of a person: the messages they wrote,
@@ -239,8 +241,9 @@ func (s *Service) heldPage(ctx context.Context, hold chat.Hold, channelID, after
 			Answers:          withKept(answers[m.ID], kept.Answers[m.ID], func(a chat.InteractionAnswer) time.Time { return a.AnsweredAt })}
 		if d, ok := deletions[m.ID]; ok {
 			out[i].Deletion = &d
-			// A hold keeps what the delete cleared: the cards with the text.
-			out[i].Cards = d.Cards
+			// A hold keeps what the delete cleared: the cards and the
+			// command with the text.
+			out[i].Cards, out[i].Command = d.Cards, d.Command
 		}
 	}
 	return out, nil

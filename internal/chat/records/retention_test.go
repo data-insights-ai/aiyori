@@ -150,6 +150,31 @@ func TestAPersonsMessagesAreExportedAndKept(t *testing.T) {
 	}
 }
 
+// A command they typed is in it with where and when it was, though
+// another account's message shows it; that message's own text is not.
+func TestATypedCommandIsExportedWithoutItsMessage(t *testing.T) {
+	h := newHarness(t)
+	ada, adaID := h.Member()
+	team := h.Channel(ada, "team", chat.KindPrivate)
+	shown := chat.Message{ID: uuid.NewV7(), ChannelID: team.ID, AuthorID: uuid.NewV7(), CreatedAt: time.Now(),
+		Command: &chat.Command{UserID: adaID, Text: "/ask a title", Workflow: "Ask"}}
+	if err := h.Store.InsertMessage(t.Context(), shown); err != nil {
+		t.Fatal(err)
+	}
+	var typed []records.AuthoredMessage
+	for m, err := range h.service.MessagesBy(t.Context(), adaID) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.Typed {
+			typed = append(typed, m)
+		}
+	}
+	if len(typed) != 1 || typed[0].ID != shown.ID || typed[0].Text != "/ask a title" || typed[0].AuthorID != (uuid.UUID{}) {
+		t.Errorf("typed %+v", typed)
+	}
+}
+
 // The channels an erased person alone owned pass on, each with a system
 // message and an audit entry: a private one to the member who joined it
 // first and is no guest, never to an admin; one nobody is left in is

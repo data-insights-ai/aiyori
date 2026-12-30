@@ -182,6 +182,7 @@ type ChatHeldMessage struct {
 	DeletedBy uuid.UUID
 	DeletedAt time.Time
 	Cards     []byte
+	Command   []byte
 }
 
 type ChatHeldReaction struct {
@@ -308,6 +309,7 @@ type ChatMessage struct {
 	ReadGrant          *string
 	ReadGrantDocuments pgtype.Bool
 	Automation         []byte
+	Command            []byte
 }
 
 type ChatMessageEmbedding struct {

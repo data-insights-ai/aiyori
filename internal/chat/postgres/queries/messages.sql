@@ -1,9 +1,10 @@
 -- name: InsertMessage :exec
 INSERT INTO chat.messages (id, channel_id, author_id, created_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, answer_event_rule,
     quote_of, quote_author_id, quote_created_at, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, edited_at, imported, system, persona, cards,
-    priority, request_ack, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation)
+    priority, request_ack, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation, command)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27,
-    sqlc.narg(answer_workflow_run)::uuid, sqlc.narg(read_grant)::text, sqlc.narg(read_grant_documents)::boolean, sqlc.narg(automation)::jsonb);
+    sqlc.narg(answer_workflow_run)::uuid, sqlc.narg(read_grant)::text, sqlc.narg(read_grant_documents)::boolean, sqlc.narg(automation)::jsonb,
+    sqlc.narg(command)::jsonb);
 
 -- name: MessageByID :one
 SELECT * FROM chat.messages WHERE id = $1;
@@ -98,9 +99,9 @@ UPDATE chat.messages SET edited_at = $2 WHERE id = $1;
 
 -- name: MarkDeleted :exec
 -- A deleted answer keeps no steps of its run and a deleted message no
--- cards: they are its words too. A hold keeps the cards
+-- cards and no command: they are its words too. A hold keeps both
 -- (KeepDeletedMessage, before this).
-UPDATE chat.messages SET deleted_at = $2, answer_steps = NULL, cards = NULL WHERE id = $1;
+UPDATE chat.messages SET deleted_at = $2, answer_steps = NULL, cards = NULL, command = NULL WHERE id = $1;
 
 -- name: InsertVersion :exec
 INSERT INTO chat.message_versions (message_id, version, markdown, created_at) VALUES ($1, $2, $3, $4);

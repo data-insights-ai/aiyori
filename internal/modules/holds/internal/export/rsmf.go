@@ -4,7 +4,6 @@ package export
 
 import (
 	"archive/zip"
-	"encoding/base64"
 	"encoding/json/v2"
 	"fmt"
 	"io"
@@ -194,6 +193,9 @@ func eventOf(m records.HeldMessage, conv string, add func(uuid.UUID) string) RSM
 	if p := m.Persona; p != nil {
 		e.Custom = append(e.Custom, RSMFCustom{Name: "postedAs", Value: p.Name})
 	}
+	if c := m.Command; c != nil {
+		e.Custom = append(e.Custom, RSMFCustom{Name: "commandBy", Value: add(c.UserID)}, RSMFCustom{Name: "command", Value: c.Text})
+	}
 	if m.Deletion != nil {
 		e.Custom = append(e.Custom, RSMFCustom{Name: "deletedBy", Value: add(m.Deletion.By)}, RSMFCustom{Name: "deletedAt", Value: stamp(m.Deletion.At)})
 	}
@@ -362,38 +364,4 @@ func transcript(w io.Writer, doc RSMFDocument) error {
 		}
 	}
 	return nil
-}
-
-// base64Lines writes what fill writes as base64 in lines of 76.
-func base64Lines(w io.Writer, fill func(io.Writer) error) error {
-	lw := &lineWriter{w: w}
-	enc := base64.NewEncoder(base64.StdEncoding, lw)
-	if err := fill(enc); err != nil {
-		return err
-	}
-	return enc.Close()
-}
-
-// lineWriter breaks a base64 stream into lines of 76 characters.
-type lineWriter struct {
-	w   io.Writer
-	col int
-}
-
-func (l *lineWriter) Write(p []byte) (int, error) {
-	n := 0
-	for len(p) > 0 {
-		if l.col == 76 {
-			if _, err := io.WriteString(l.w, "\r\n"); err != nil {
-				return n, err
-			}
-			l.col = 0
-		}
-		k := min(76-l.col, len(p))
-		if _, err := l.w.Write(p[:k]); err != nil {
-			return n, err
-		}
-		l.col, n, p = l.col+k, n+k, p[k:]
-	}
-	return n, nil
 }

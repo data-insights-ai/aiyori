@@ -24,6 +24,7 @@ import { useMe } from '../../identity';
 import { LoadMore } from '../../../ui/lists/LoadMore';
 import { ErrorText } from '../../../ui/ErrorText';
 import { Markdown } from '../markdown';
+import { shownAuthor, shownText } from '../messages/author';
 import { ServerText, messageLink, useTitle, useMyChannels } from '..';
 import { useSaved, useSetSaved } from './organizingQueries';
 import { ConversationTopics } from '../../../realtime/useTopic';
@@ -74,13 +75,13 @@ export function SavedPage() {
                 <Entry key={m.id}>
                   <div className="pin">
                     <p className="msg-head">
-                      <bdi className="msg-author">{name(m.authorId)}</bdi>
+                      <bdi className="msg-author">{name(shownAuthor(m))}</bdi>
                       <time className="msg-time" dateTime={m.createdAt}>
                         {dateTime(m.createdAt)}
                       </time>
                     </p>
                     <ServerText channelId={m.channelId}>
-                      <Markdown id={`saved-${m.id}`} text={m.markdown} />
+                      <Markdown id={`saved-${m.id}`} text={shownText(m)} />
                     </ServerText>
                   </div>
                   <EntryDetail>

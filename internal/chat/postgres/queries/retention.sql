@@ -54,6 +54,12 @@ DELETE FROM chat.messages WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 -- name: MessagesByAuthor :many
 SELECT * FROM chat.messages WHERE author_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3;
 
+-- name: CommandsByUser :many
+-- The commands a person typed that others' messages show.
+SELECT * FROM chat.messages
+WHERE command IS NOT NULL AND command->>'userId' = sqlc.arg(user_id)::text AND id < sqlc.arg(before)::uuid
+ORDER BY id DESC LIMIT sqlc.arg(max)::int;
+
 -- name: ReactionsByUser :many
 -- Those on deleted messages are no longer the person's in the chat; a
 -- hold keeps them apart (KeepDeletedReactions).
@@ -86,13 +92,15 @@ DELETE FROM chat.saved_messages WHERE user_id = $1;
 DELETE FROM chat.thread_reads WHERE user_id = $1;
 
 -- name: VisitorMessages :many
--- A demo visitor's messages and the assistants' answers to them, but
+-- A demo visitor's messages, the assistants' answers to them and the
+-- workflows' messages that show a command the visitor typed, but
 -- those whose thread (a reply's: the reply) a hold covers in any message,
 -- which stay (docs/explanation/legal-holds.md). It locks them, so no
 -- reply joins their threads until the transaction ends; HeldThreads then
 -- checks again.
 SELECT m.id, m.channel_id FROM chat.messages m
-WHERE (m.author_id = sqlc.arg(visitor)::uuid OR m.answer_for = sqlc.arg(visitor)::uuid)
+WHERE (m.author_id = sqlc.arg(visitor)::uuid OR m.answer_for = sqlc.arg(visitor)::uuid
+        OR (m.command IS NOT NULL AND m.command->>'userId' = sqlc.arg(visitor)::uuid::text))
     AND m.id > sqlc.arg(after)::uuid
     AND NOT EXISTS (
         SELECT FROM chat.messages t
@@ -145,16 +153,21 @@ DELETE FROM chat.sidebars WHERE user_id = $1;
 
 -- name: VisitorTrace :many
 -- Every message a demo visitor's erasure removes outside its own
--- channels: its messages, the answers to it and the threads they start,
+-- channels: its messages, the answers to it, those that show a command it
+-- typed and the threads they start,
 -- but those that stay as a hold covers the thread (a reply's of the
 -- visitor: the reply) they go with, as VisitorMessages leaves them.
 SELECT m.id, m.channel_id FROM chat.messages m
 LEFT JOIN chat.messages r ON r.id = m.thread_root_id
-WHERE ((m.author_id = sqlc.arg(visitor)::uuid OR m.answer_for = sqlc.arg(visitor)::uuid) OR (r.author_id = sqlc.arg(visitor)::uuid OR r.answer_for = sqlc.arg(visitor)::uuid))
+WHERE ((m.author_id = sqlc.arg(visitor)::uuid OR m.answer_for = sqlc.arg(visitor)::uuid
+        OR (m.command IS NOT NULL AND m.command->>'userId' = sqlc.arg(visitor)::uuid::text)) OR (r.author_id = sqlc.arg(visitor)::uuid OR r.answer_for = sqlc.arg(visitor)::uuid
+        OR (r.command IS NOT NULL AND r.command->>'userId' = sqlc.arg(visitor)::uuid::text)))
   AND NOT EXISTS (
       SELECT FROM chat.messages t
-      WHERE (t.id = CASE WHEN (m.author_id = sqlc.arg(visitor)::uuid OR m.answer_for = sqlc.arg(visitor)::uuid) THEN m.id ELSE r.id END
-             OR t.thread_root_id = CASE WHEN (m.author_id = sqlc.arg(visitor)::uuid OR m.answer_for = sqlc.arg(visitor)::uuid) THEN m.id ELSE r.id END)
+      WHERE (t.id = CASE WHEN (m.author_id = sqlc.arg(visitor)::uuid OR m.answer_for = sqlc.arg(visitor)::uuid
+        OR (m.command IS NOT NULL AND m.command->>'userId' = sqlc.arg(visitor)::uuid::text)) THEN m.id ELSE r.id END
+             OR t.thread_root_id = CASE WHEN (m.author_id = sqlc.arg(visitor)::uuid OR m.answer_for = sqlc.arg(visitor)::uuid
+        OR (m.command IS NOT NULL AND m.command->>'userId' = sqlc.arg(visitor)::uuid::text)) THEN m.id ELSE r.id END)
         AND chat.held(t.channel_id, t.author_id, t.created_at,
             sqlc.arg(kinds)::text[], sqlc.arg(ids)::uuid[], sqlc.arg(froms)::timestamptz[], sqlc.arg(tos)::timestamptz[])
   );
