@@ -142,6 +142,52 @@ func TestACommandTypedInAThreadRunsThere(t *testing.T) {
 	}
 }
 
+// A system message takes no replies, so a command naming it as its thread
+// is refused: its run would lose the workflow its place and pause it.
+func TestACommandInNoThreadIsRefused(t *testing.T) {
+	w := newWorld(t)
+	line := w.chat.message(w.channel, w.member, "", identity.KindPerson)
+	joined := w.chat.messages[line]
+	joined.System = &chat.System{Kind: chat.SystemJoined}
+	w.chat.messages[line] = joined
+	wf := w.create(`{"trigger":{"kind":"command","command":"say"},"steps":[{"id":"a","kind":"post","text":"Hello"}]}`)
+	_, _, err := w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "say", ThreadRootID: line})
+	if !errors.Is(err, chat.ErrSystemMessage) {
+		t.Errorf("a command under a system message: %v", err)
+	}
+	w.work()
+	now, err := w.defs.Get(w.as(w.owner), wf.ID)
+	if err != nil || !now.Enabled || len(w.chat.posted()) != 0 {
+		t.Errorf("the workflow %+v, %v", now, err)
+	}
+}
+
+// Where the command's thread went before the run asked, the question at
+// the top starts the thread the run goes on in.
+func TestACommandWhoseThreadWentGoesOnUnderItsQuestion(t *testing.T) {
+	w := newWorld(t)
+	root := w.chat.message(w.channel, w.member, "Which title?", identity.KindPerson)
+	agent := w.outside.agent
+	w.accounts.kinds[agent] = identity.KindService
+	w.chat.join(w.channel, agent)
+	w.create(`{"trigger":{"kind":"command","command":"ask-grok"},"steps":[
+	  {"id":"a","kind":"agent","agentId":"` + agent.String() + `","instruction":"Help"},
+	  {"id":"say","kind":"post","text":"Said: {{steps.a.text}}"}]}`)
+	_, _, err := w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "ask-grok", ThreadRootID: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := w.chat.messages[root]
+	gone.DeletedAt = &w.now
+	w.chat.messages[root] = gone
+	w.work()
+	asked := w.chat.posts[len(w.chat.posts)-1]
+	w.agentPosts(asked.id, "the second")
+	if said := w.chat.posts[len(w.chat.posts)-1]; asked.root != (uuid.UUID{}) || said.text != "Said: the second" || said.root != asked.id {
+		t.Errorf("asked %+v, said %+v; want it under the question", asked, said)
+	}
+}
+
 // Where another question to the agent waits in the command's thread, this
 // one goes to the top, and what the run says after it to the thread.
 func TestACommandsRunComesBackToItsThread(t *testing.T) {

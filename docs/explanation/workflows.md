@@ -403,8 +403,9 @@ as a mention asks it ([Agents](../explanation/agents.md#a-workflow-s-step)), not
   longer than a message fails the step as `inputTooLong`.
 - **A command's thread is the run's.** Typed in a thread, a channel's or
   workspace's command keeps its first message with the run
-  (`command.threadRootId`): the step asks there, and the agent reads that
-  thread before the question.
+  (`command.threadRootId`): the step asks there, and an agent that is a
+  member reads that thread before the question; one that is none reads what
+  its grant allows ([The context grant](agents.md#the-context-grant)).
 - **Each answer reaches its question.** In a thread that holds another
   question to the agent, open or never answered, the step asks at the top
   of the channel instead, which starts a thread of its own; where the owner

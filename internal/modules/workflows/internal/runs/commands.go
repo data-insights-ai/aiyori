@@ -201,6 +201,13 @@ func commandRoot(a act, place uuid.UUID) uuid.UUID {
 	return root
 }
 
+// commandThreadStands reports whether the run's command was typed in a
+// thread of place whose first message is still there.
+func (s *Service) commandThreadStands(a act, place uuid.UUID) bool {
+	root := commandRoot(a, place)
+	return root != (uuid.UUID{}) && !errors.Is(s.p.Chat.CanPost(a.owner, place, chat.NewMessage{ThreadRootID: root}), chat.ErrNoThread)
+}
+
 // everywhere are the workflows whose command works in every
 // conversation that takes commands.
 func (c Commands) everywhere(ctx context.Context, at module.SlashContext) ([]workflows.Workflow, error) {

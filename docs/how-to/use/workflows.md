@@ -377,8 +377,11 @@ the run's input, which the steps read as the trigger's value
 steps act.
 
 Typed in a thread, the run posts and asks there, unless a step's
-**Thread** is **In the channel**. An agent it asks then reads that thread,
-so you can ask about what was said without repeating it.
+**Thread** is **In the channel**. An agent it asks that is a member of the
+channel reads that thread, so you can ask about what was said without
+repeating it. One that is no member reads the command alone, unless the
+channel lets it read more
+([Decide what agents read in a channel](agents.md#decide-what-agents-read-in-a-channel)).
 
 Typing `/` lists the channel's commands. A workflow's command is listed
 with the workflow's name, after the built-in commands, those of

@@ -38,7 +38,7 @@ func deployCommand(visibility string) string {
 	return `{"trigger":{"kind":"command","command":"deploy","everywhere":true,"visibility":"` + visibility + `"},"steps":[
 	  {"id":"call","kind":"call","url":"https://ci.example.org/deploy","body":"event"},
 	  {"id":"answer","kind":"post","text":"{{steps.call.reply}}","answer":true},
-	  {"id":"after","kind":"post","text":"after","thread":"none"}]}`
+	  {"id":"after","kind":"post","text":"after"}]}`
 }
 
 // A copied command answers in the request as its registered command did:
@@ -66,8 +66,8 @@ func TestACommandThatWorksEverywhereAnswersInTheRequest(t *testing.T) {
 		t.Errorf("calls %+v, payload %+v", calls, sent)
 	}
 	w.work()
-	if posts := w.chat.posted(); len(posts) != 2 || posts[1].text != "after" {
-		t.Errorf("posts %+v; want the step after the answer after the request", posts)
+	if posts := w.chat.posted(); len(posts) != 2 || posts[1].text != "after" || posts[1].root != root {
+		t.Errorf("posts %+v; want the step after the answer after the request, in its thread", posts)
 	}
 }
 

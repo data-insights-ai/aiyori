@@ -175,6 +175,10 @@ func (s *Service) startIn(ctx context.Context, workflowID, channelID, thread uui
 	}
 	data := commandData(w, p.UserID, text)
 	if thread != (uuid.UUID{}) && !w.Personal() {
+		// A message that takes no replies would lose the workflow its place.
+		if err := s.p.Chat.CanPost(ctx, w.ChannelID, chat.NewMessage{ThreadRootID: thread}); err != nil {
+			return Detail{}, forbidden(err)
+		}
 		data[commandThread] = thread.String()
 	}
 	r, err := s.Begin(ctx, w, workflows.Started{

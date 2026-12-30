@@ -133,8 +133,11 @@ Use the messages before it in this thread. Without a request, answer the
 thread's latest open question.
 ```
 
-Typed in a thread, the command asks there, and the agent reads that thread
+Typed in a thread, the command asks there
 ([Start a command workflow](use/workflows.md#start-a-command-workflow)).
+The agent reads that thread when it is a member of the channel. When it is
+none, a channel owner sets what it **Reads** under **What agents read
+here** to the thread; otherwise it gets your request alone.
 
 ## When no answer comes
 
