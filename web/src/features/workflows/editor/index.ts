@@ -2,6 +2,7 @@
 // The forms of a workflow's trigger and steps, built from the catalog of
 // kinds, and the draft they change (docs/explanation/workflows.md, "Authoring"): what the
 // builder lays out as its list and its step's panel.
+export { type FieldSchema, fieldsOf, holdsSteps, kindOf } from './catalog';
 export { type Editing, EditingContext, useEditing } from './context';
 export {
   type Definition,
@@ -11,6 +12,7 @@ export {
   at,
   insertStep,
   listsOf,
+  makesCalls,
   moveStep,
   moveStepTo,
   pointer,

@@ -198,6 +198,19 @@ export function stepLists(def: Definition, kinds: readonly WorkflowKind[]): Step
 export const stepsOf = (def: Definition, kinds: readonly WorkflowKind[]): Path[] =>
   stepLists(def, kinds).flatMap(({ list }) => listAt(def, list).map((_, i) => [...list, i]));
 
+/** Whether a step calls another system, which a person confirms: through a
+ * connector, or at a URL (a call's, or where a message's answers go). */
+export const makesCalls = (def: Definition, kinds: readonly WorkflowKind[]): boolean =>
+  stepsOf(def, kinds).some((path) => {
+    const step = at(def, path) as WorkflowNode;
+    const kind = kindOf(kinds, step.kind, 'step');
+    return (
+      step.kind === 'connector' ||
+      (kind !== undefined &&
+        fieldsOf(kind).some((f) => f.control === 'url' && step[f.name] !== undefined))
+    );
+  });
+
 /** The lists of steps the step at `path` holds: one for each such field,
  * and one for each branch of a parallel step. */
 export function stepListsOf(

@@ -11,12 +11,14 @@ import {
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { saveFile } from '../../../api/download';
 import { ErrorText } from '../../../ui/ErrorText';
 import { Collection, RecordRow } from '../../../ui/lists/collection';
 import { ConfirmedRemoval, SideDialog } from '../../../ui/page/dialogs';
 import { useListTime } from '../../people/preferences';
 import { type Workflow, useWorkflowRuns } from '../queries';
 import { RunState, useReason } from '../run';
+import { writeWorkflowFile } from '../file';
 import { useWorkflowName } from '../workflowName';
 import { useDeleteWorkflow, useResumeIn, useSetEnabled } from './actions';
 import { ChannelPauses } from './ChannelPauses';
@@ -117,7 +119,8 @@ export function WorkflowDialog({
 
 /** Edit (not a built-in one, whose settings stand below the list) and turn on, resume or turn off for the managers; start for
  * anyone where the trigger is a command and the workflow is on, as the
- * server lets whoever may post there start it. A workspace workflow
+ * server lets whoever may post there start it; and export its file for
+ * whoever reads it. A workspace workflow
  * paused in this channel alone resumes here alone. */
 function WorkflowActions({
   workflow,
@@ -136,7 +139,7 @@ function WorkflowActions({
   const state = stateOf(workflow);
   const command = workflow.definition.trigger.kind === 'command' && workflow.enabled;
   const pausedHere = workflow.pauses?.find((p) => p.channelId === workflow.channelId);
-  if (!workflow.manageable && !command) return null;
+  if (!workflow.manageable && !command && workflow.builtIn) return null;
   const toggle = pausedHere
     ? 'resumeHere'
     : { on: 'turnOff', off: 'turnOn', paused: 'resume' }[state];
@@ -167,6 +170,17 @@ function WorkflowActions({
             onClick={onStart}
           >
             {t('workflows.record.start')}
+          </Button>
+        )}
+        {!workflow.builtIn && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              const file = writeWorkflowFile(workflow);
+              saveFile(file.content, file.name);
+            }}
+          >
+            {t('workflows.file.export')}
           </Button>
         )}
       </Toolbar>

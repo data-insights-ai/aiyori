@@ -4988,6 +4988,15 @@
     }
   },
   "workflows": {
+    "file": {
+      "export": "Export",
+      "import": "Import a file",
+      "importHint": "Replaces this draft with an exported workflow. Nothing is created until you save.",
+      "imported": "The file is in the draft. Check it, then save.",
+      "unreadable": "This is not the file of a workflow.",
+      "tooLarge": "The file is too large to be a workflow.",
+      "confirmsCalls": "Saving it also confirms the calls its steps make to other systems, so check where each one goes."
+    },
     "limits": {
       "title": "Workflow limits",
       "hint": "The channel's workflows stay within these limits. Each holds within the workspace's value; leave a field empty to follow the workspace.",

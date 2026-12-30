@@ -4988,6 +4988,15 @@
     }
   },
   "workflows": {
+    "file": {
+      "export": "Exportar",
+      "import": "Importar un archivo",
+      "importHint": "Sustituye este borrador por un flujo de trabajo exportado. No se crea nada hasta que lo guarde.",
+      "imported": "El archivo está en el borrador. Revíselo y guárdelo.",
+      "unreadable": "Este no es el archivo de un flujo de trabajo.",
+      "tooLarge": "El archivo es demasiado grande para ser un flujo de trabajo.",
+      "confirmsCalls": "Al guardarlo también confirma las llamadas a otros sistemas que hacen sus pasos; compruebe adónde va cada una."
+    },
     "limits": {
       "title": "Límites de los flujos de trabajo",
       "hint": "Los flujos de trabajo del canal se mantienen dentro de estos límites. Cada uno queda dentro del valor del espacio de trabajo; deje un campo vacío para seguir al espacio de trabajo.",

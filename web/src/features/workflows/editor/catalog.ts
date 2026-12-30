@@ -82,6 +82,7 @@ export interface FieldSchema {
   additionalProperties?: FieldSchema | boolean;
   description?: string;
   items?: FieldSchema;
+  required?: string[];
   properties?: Record<string, FieldSchema>;
   'x-field-type'?: string;
   'x-order'?: number;
