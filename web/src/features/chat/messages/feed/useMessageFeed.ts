@@ -11,7 +11,7 @@ import {
 
 import { useKeptState } from '../../../../ui/keptState';
 import { type FeedRow, nextIndex, withPinned } from './feedRows';
-import { useHoldTarget } from './holdTarget';
+import { useJumpTo } from './jumpTo';
 import { useEdited } from './showEdited';
 import { endThreshold, useStickToEnd } from './stickToEnd';
 
@@ -98,16 +98,15 @@ export function useMessageFeed(
 
   const focusing = useFocusAfterRender(frame);
   useLoadShortFeed(frame, virtualizer.getTotalSize(), older, newer);
-  const stick = useStickToEnd(frame, virtualizer, {
-    start: target === undefined,
-    follow: !newer?.has,
-  });
+  const whole = !newer?.has;
+  const stick = useStickToEnd(frame, virtualizer, { start: target === undefined, follow: whole });
   const editInView = useEdited(virtualizer, editing, indexOr(rows, editing, -1));
-  const held = useHoldTarget(frame, virtualizer, targetIndex);
-  useJumpTo(target, targetIndex, (index) => {
-    held.hold();
-    virtualizer.scrollToIndex(index, { align: 'center' });
-    focusing.next(target);
+  const at = { key: target, index: targetIndex };
+  const jump = useJumpTo(frame, virtualizer, at, {
+    newest: lastKey,
+    whole,
+    stick,
+    focus: focusing.next,
   });
 
   /** Moves to the row at index; `focus` false scrolls only (a tap on a
@@ -118,7 +117,7 @@ export function useMessageFeed(
     setCurrent(key);
     // Moving to the newest message holds on to the end again.
     if (index === rows.length - 1) stick.hold();
-    virtualizer.scrollToIndex(index, { align });
+    jump.scrollTo(index, align);
     if (focus) focusing.next(key);
   };
 
@@ -152,7 +151,7 @@ export function useMessageFeed(
     /** Edits a message and brings it into view; the edit field takes the focus. */
     edit: (key: string) => {
       setEditing(key);
-      virtualizer.scrollToIndex(indexOr(rows, key, 0), { align: 'center' });
+      jump.scrollTo(indexOr(rows, key, 0), 'center');
     },
     /** Brings a message into view and, unless `focus` is false, focuses it. */
     show: (key: string, focus = true) => {
@@ -257,22 +256,6 @@ function useFocusAfterRender(frame: RefObject<HTMLDivElement | null>) {
       pending.current = key;
     },
   };
-}
-
-/** Brings a linked message into view, once, when it is among the rows
- * (`useMessageTarget` loads the pages up to it). */
-function useJumpTo(target: string | undefined, index: number, show: (index: number) => void) {
-  const done = useRef<string | undefined>(undefined);
-  const latest = useRef(show);
-  useLayoutEffect(() => {
-    latest.current = show;
-  });
-  useEffect(() => {
-    if (target === undefined || done.current === target) return;
-    if (index < 0) return;
-    done.current = target;
-    latest.current(index);
-  }, [target, index]);
 }
 
 /** Whether the reader is at the end, and the newest row seen there. */

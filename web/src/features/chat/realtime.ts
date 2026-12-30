@@ -100,9 +100,12 @@ function standingKeys(event: RealtimeEvent): QueryKey[] | undefined {
       return [positionsKey()];
     // Not from the server: the conversation's topic is followed only now,
     // after the page read it (centrifuge.ts). What may have come in between
-    // is a message or a change of the conversation itself.
+    // is a message, also in the thread that is open, or a change of the
+    // conversation itself.
     case 'channel.opened':
-      return channel ? [chatKeys.channel(channel), chatKeys.newest(channel)] : [];
+      return channel
+        ? [chatKeys.channel(channel), chatKeys.newest(channel), ['chat', 'replies']]
+        : [];
     // Not from the server: the last page that showed the conversation left
     // it (useTopic), so its changes are no longer heard. What was read of
     // it is stale and refetches when it is opened again.

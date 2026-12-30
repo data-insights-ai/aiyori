@@ -62,7 +62,7 @@ export function useStickToEnd(
   });
 
   return {
-    /** The frame's scroll handler. */
+    /** The frame's scroll handler: holds on or lets go by where it stands. */
     onScroll: () => {
       const el = frame.current;
       if (!el) return;
@@ -75,6 +75,11 @@ export function useStickToEnd(
     /** Holds on to the end from now, as when the keyboard moves there. */
     hold: () => {
       stuck.current = true;
+    },
+    /** Goes to the end and holds on to it. */
+    follow: () => {
+      stuck.current = true;
+      scroller.scrollToEnd();
     },
   };
 }

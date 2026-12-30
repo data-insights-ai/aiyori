@@ -498,10 +498,11 @@ test('a conversation whose name, settings or members changed refreshes more than
   ]);
 });
 
-test('a conversation followed only now reads its newest messages and itself again, and no more', () => {
+test('a conversation followed only now reads its newest messages, the open thread and itself again, and no more', () => {
   expect(keysFor({ type: 'channel.opened', channelId: 'c1' })).toEqual([
     ['chat', 'channel', 'c1'],
     ['chat', 'messages', 'c1', 'newest'],
+    ['chat', 'replies'],
     // Whether the sealed documents this device keeps are still there.
     ['documents', 'gone', 'c1'],
   ]);

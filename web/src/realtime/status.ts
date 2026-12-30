@@ -27,7 +27,8 @@ let clock: ReturnType<typeof setTimeout> | undefined;
 let down = false;
 let outages = 0;
 const listeners = new Set<() => void>();
-const upListeners = new Set<() => void>();
+const upListeners = new Set<(again: boolean) => void>();
+let wasUp = false;
 
 function set(next: boolean) {
   if (down === next) return;
@@ -89,7 +90,8 @@ function stopClock() {
 export function connectionUp() {
   stopClock();
   set(false);
-  for (const listener of upListeners) listener();
+  for (const listener of upListeners) listener(wasUp);
+  wasUp = true;
   tryNow();
 }
 
@@ -103,15 +105,32 @@ export function connectionStopped() {
 
 /** Forgets the losses, for tests. */
 export function resetRealtimeStatus() {
+  wasUp = false;
   stopClock();
   set(false);
+}
+
+/** Sends every read that still waits anew. */
+function askAgain(queryClient: QueryClient) {
+  const waiting = queryClient
+    .getQueryCache()
+    .findAll({ predicate: (q) => q.state.fetchStatus === 'fetching' });
+  for (const query of waiting) {
+    // A refetch joins a first load, which has nothing to show meanwhile,
+    // rather than replace it. Silent: whoever waits for it gets the new one.
+    if (query.state.data === undefined) void query.cancel({ silent: true });
+    query.fetch(undefined, { cancelRefetch: true }).catch(() => undefined);
+  }
 }
 
 /** Keeps the page's queries current while realtime cannot: while it is
  * down a return to the tab or online refetches them, as no event will;
  * and when the connection comes up or the browser online, the reads that
  * got no answer meanwhile run again, whose error would otherwise
- * stay on the page until a reload (a read the server refused stays). */
+ * stay on the page until a reload (a read the server refused stays). When
+ * the connection comes back, so do the reads still waiting: the network
+ * that dropped it may have taken their answers along, and the events they
+ * read for are not told twice. */
 export function keepQueriesCurrent(queryClient: QueryClient): () => void {
   const refresh = () => {
     if (down) void queryClient.invalidateQueries();
@@ -126,7 +145,11 @@ export function keepQueriesCurrent(queryClient: QueryClient): () => void {
     if (queryClient.getQueryCache().findAll(unreached).length > 0)
       void queryClient.invalidateQueries(unreached);
   };
-  upListeners.add(retryUnreached);
+  const cameUp = (again: boolean) => {
+    if (again) askAgain(queryClient);
+    retryUnreached();
+  };
+  upListeners.add(cameUp);
   const stops = [
     focusManager.subscribe((focused) => {
       if (focused) refresh();
@@ -136,7 +159,7 @@ export function keepQueriesCurrent(queryClient: QueryClient): () => void {
       refresh();
       retryUnreached();
     }),
-    () => upListeners.delete(retryUnreached),
+    () => upListeners.delete(cameUp),
   ];
   return () => {
     for (const stop of stops) stop();
