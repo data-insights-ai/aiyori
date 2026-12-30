@@ -18,7 +18,8 @@ import {
 import { SystemLine, useShownMessages, useSystemText } from './SystemLine';
 import { dayLabel } from './grouping';
 import { EditInView } from '../composer';
-import { MessageItem, useMessageNaming } from './MessageItem';
+import { MessageItem } from './MessageItem';
+import { useMessageNaming } from './author';
 import { JumpToUnread, NewMessagesLine } from './unread';
 import { type Message, useReadingNewest } from '..';
 import { answerOpen } from '../answers';

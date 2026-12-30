@@ -14,7 +14,8 @@ import (
 // VisitorStore is what erasing a demo visitor needs of the store.
 type VisitorStore interface {
 	// VisitorMessages returns up to limit of the visitor's messages and
-	// the assistants' answers to it (answer_for), with their channels, by
+	// the assistants' answers to it (answer_for) and those that show a
+	// command it typed, with their channels, by
 	// id behind after, leaving out those whose thread held covers in any
 	// message; in InTx, it locks those it returns.
 	VisitorMessages(ctx context.Context, visitorID uuid.UUID, held chat.Held, after uuid.UUID, limit int) ([]ExpiredRoot, error)
@@ -30,8 +31,8 @@ type VisitorStore interface {
 	// ChannelsCreatedBy lists the channels, not direct ones, a person created.
 	ChannelsCreatedBy(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	// VisitorTrace lists, with their channels, the messages a visitor's
-	// erasure removes in every channel: its own, the answers to it and the
-	// threads either starts, but those held keeps, as VisitorMessages.
+	// erasure removes in every channel: its own, the answers to it, those
+	// that show a command it typed and the threads they start, but those held keeps, as VisitorMessages.
 	VisitorTrace(ctx context.Context, visitorID uuid.UUID, held chat.Held) ([]ExpiredRoot, error)
 	// ForgetMember removes a person's memberships and sidebar and returns
 	// the channels it was a member of; what held keeps stays.

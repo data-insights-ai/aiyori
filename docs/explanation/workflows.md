@@ -406,6 +406,17 @@ as a mention asks it ([Agents](../explanation/agents.md#a-workflow-s-step)), not
   (`command.threadRootId`): the step asks there, and an agent that is a
   member reads that thread before the question; one that is none reads what
   its grant allows ([The context grant](agents.md#the-context-grant)).
+- **What was typed shows.** The run keeps a command a person typed, with
+  the workflow's name then, unless its answer is for them alone; a start
+  by the button, the API or an agent types none. The first agent step that
+  asks there keeps who typed what on its message (`command`):
+  clients show the command as that person's, with the question the step
+  put folded under it. An assistant's answer shows the command above it.
+  The author stays the workflow's account or the assistant, and another
+  channel's message never shows it, since nobody saw it typed there. The words go
+  with that message, not with the person, as a deleted person's messages
+  stay; their data export holds them, and a hold on the person keeps them
+  with the run.
 - **Each answer reaches its question.** In a thread that holds another
   question to the agent, open or never answered, the step asks at the top
   of the channel instead, which starts a thread of its own; where the owner

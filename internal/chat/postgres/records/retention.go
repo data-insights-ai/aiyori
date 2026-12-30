@@ -54,6 +54,19 @@ func (s *Store) MessagesByAuthor(ctx context.Context, authorID, before uuid.UUID
 	return out, nil
 }
 
+// CommandsByUser implements chat.Store.
+func (s *Store) CommandsByUser(ctx context.Context, userID, before uuid.UUID, limit int) ([]chat.Message, error) {
+	rows, err := s.q(ctx).CommandsByUser(ctx, gen.CommandsByUserParams{UserID: userID.String(), Before: before, Max: safecast.IntToInt32(min(limit, 1000))})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]chat.Message, len(rows))
+	for i, r := range rows {
+		out[i] = schema.Message(r)
+	}
+	return out, nil
+}
+
 // ReactionsByUser implements chat.Store.
 func (s *Store) ReactionsByUser(ctx context.Context, userID uuid.UUID) ([]chat.Reaction, error) {
 	rows, err := s.q(ctx).ReactionsByUser(ctx, userID)

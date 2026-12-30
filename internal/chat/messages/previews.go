@@ -19,7 +19,7 @@ func (s *Service) newMessage(ctx context.Context, a chat.Access, kind identity.K
 	m := chat.Message{
 		ID: cmp.Or(in.ID, uuid.NewV7()), ChannelID: a.Channel.ID, AuthorID: a.Caller.UserID, CreatedAt: s.k.Now(),
 		ThreadRootID: in.ThreadRootID, AlsoInChannel: in.AlsoInChannel, Quote: quote, Origin: in.Origin, AgentDepth: in.AgentDepth, Persona: in.Persona,
-		Automation: in.Automation, Answer: chat.Answer{WorkflowRun: in.Run.ID},
+		Automation: in.Automation, Command: in.Command, Answer: chat.Answer{WorkflowRun: in.Run.ID},
 		Cards: in.Cards, Priority: in.Priority, NoPreviews: in.NoPreviews,
 	}
 	var err error

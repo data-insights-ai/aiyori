@@ -328,7 +328,7 @@ func (s *Store) HeldDeletions(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 	rows, err := s.q(ctx).HeldDeletions(ctx, ids)
 	out := map[uuid.UUID]records.Deletion{}
 	for _, r := range rows {
-		out[r.MessageID] = records.Deletion{By: r.DeletedBy, At: r.DeletedAt, Cards: schema.Cards(r.Cards)}
+		out[r.MessageID] = records.Deletion{By: r.DeletedBy, At: r.DeletedAt, Cards: schema.Cards(r.Cards), Command: schema.FromJSON[chat.Command](r.Command)}
 	}
 	return out, err
 }

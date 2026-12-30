@@ -47,14 +47,17 @@ function sameByline(a: Message, b: Message): boolean {
 /** Whether m continues previous's group: the same author under the same
  * name, the other side's author or webhook name and emoji, the same
  * workflow of theirs or none, after a
- * message that is neither deleted nor a system line, and none itself. */
+ * message that is neither deleted nor a system line, and none itself; one
+ * that shows a command stands alone. */
 function sameSender(previous: Message, m: Message): boolean {
   return (
     previous.authorId === m.authorId &&
     sameByline(previous, m) &&
     !previous.deleted &&
     !previous.system &&
-    !m.system
+    !m.system &&
+    !previous.command &&
+    !m.command
   );
 }
 

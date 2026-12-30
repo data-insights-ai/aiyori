@@ -103,6 +103,7 @@ func newSource() (source, export.Request) {
 		ID: uuid.NewV7(), ChannelID: ch.ID, AuthorID: bob, CreatedAt: at.Add(2 * time.Minute), ThreadRootID: root.ID,
 		Versions:  []chat.Version{{Number: 1, Markdown: "agreed", CreatedAt: at.Add(2 * time.Minute)}},
 		Cards:     []rich.Card{{Title: "Build 42"}},
+		Command:   &chat.Command{UserID: ada, Text: "/build 42"},
 		Anonymous: &records.AnonymousPoll{Counts: map[string]int{"1": 2}, Voters: []uuid.UUID{ada, bob}, Ballots: []string{"c2VhbGVk"}},
 	}
 	s := source{

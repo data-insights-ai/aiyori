@@ -143,6 +143,17 @@ type Automation struct {
 	RunDepth int `json:"runDepth,omitzero"`
 }
 
+// Command is the command a person typed that a message comes from: the
+// question a workflow's step put to an agent outside, or the answer of an
+// assistant it asked. Readers see what was typed and by whom, not only
+// what the workflow made of it. Workflow is the workflow's name as it was
+// then, since readers may not read it.
+type Command struct {
+	UserID   uuid.UUID `json:"userId"`
+	Text     string    `json:"text"`
+	Workflow string    `json:"workflow"`
+}
+
 // WorkflowRun is the run of a workflow that posts a message, a person's
 // own or any other: what an assistant does as it answers the message is an
 // effect of that run (docs/explanation/workflows.md, "Loops"). Depth is

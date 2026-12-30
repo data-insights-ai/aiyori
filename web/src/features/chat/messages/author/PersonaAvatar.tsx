@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import type { Message } from '..';
-import { EmojiToken } from '../markdown';
-import { Avatar } from '../../people/profile';
+import type { Message } from '../..';
+import { EmojiToken } from '../../markdown';
+import { Avatar } from '../../../people/profile';
 
 const customToken = /^:([a-z0-9_-]{2,32}):$/;
 

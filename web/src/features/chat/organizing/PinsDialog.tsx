@@ -17,6 +17,7 @@ import { useDateTime } from '../../people/preferences';
 
 import { ErrorText } from '../../../ui/ErrorText';
 import { Markdown } from '../markdown';
+import { shownAuthor, shownText } from '../messages/author';
 import { ServerText, isolated, messageLink, type Channel } from '..';
 import { usePins, useSetPinned } from './organizingQueries';
 import { useNames } from '../../people/directory';
@@ -58,13 +59,13 @@ export function PinsDialog({
           <Entry key={p.message.id}>
             <div className="pin">
               <p className="msg-head">
-                <bdi className="msg-author">{name(p.message.authorId)}</bdi>
+                <bdi className="msg-author">{name(shownAuthor(p.message))}</bdi>
                 <time className="msg-time" dateTime={p.message.createdAt}>
                   {dateTime(p.message.createdAt)}
                 </time>
               </p>
               <ServerText channelId={p.message.channelId}>
-                <Markdown id={`pin-${p.message.id}`} text={p.message.markdown} />
+                <Markdown id={`pin-${p.message.id}`} text={shownText(p.message)} />
               </ServerText>
             </div>
             <EntryDetail>

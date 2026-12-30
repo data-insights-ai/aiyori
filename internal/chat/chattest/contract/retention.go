@@ -91,6 +91,18 @@ func authoredMessages(t *testing.T, s Store) {
 	if got := messageIDs(must(s.MessagesByAuthor(ctx, ada, third.ID, 1))(t)); !slices.Equal(got, []uuid.UUID{second.ID}) {
 		t.Errorf("one older than the third: %v", got)
 	}
+	// A command ada typed that a workflow's message shows is hers, not the message.
+	shown := chat.Message{ID: uuid.NewV7(), ChannelID: c.ID, AuthorID: bob, CreatedAt: at(6),
+		Command: &chat.Command{UserID: ada, Text: "/deploy now", Workflow: "Deploy"}}
+	if err := s.InsertMessage(ctx, shown); err != nil {
+		t.Fatal(err)
+	}
+	if got := messageIDs(must(s.CommandsByUser(ctx, ada, uuid.Max(), 10))(t)); !slices.Equal(got, []uuid.UUID{shown.ID}) {
+		t.Errorf("ada's commands: %v", got)
+	}
+	if got := must(s.CommandsByUser(ctx, ada, shown.ID, 10))(t); len(got) != 0 {
+		t.Errorf("older than the only one: %v", got)
+	}
 	react(t, s, second.ID, bob, "🎉", 7)
 	react(t, s, first.ID, bob, "👍", 6)
 	if got := must(s.ReactionsByUser(ctx, bob))(t); len(got) != 2 || got[0].MessageID != first.ID || got[1].Emoji != "🎉" {

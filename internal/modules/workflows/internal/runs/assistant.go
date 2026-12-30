@@ -151,7 +151,7 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 	}
 	req := wake.Request{
 		ReplyID: a.claim.EffectID, AssistantID: assistantID, For: actorID(a.w), ChannelID: place, ThreadRootID: root,
-		Asked: chat.AskedByWorkflow,
+		Asked: chat.AskedByWorkflow, Command: typed(a, place),
 		Wake: wakes.Wake{
 			Kind: wakes.WakeWorkflow, ItemID: a.r.ID, Instruction: instruction, Material: material, Messages: messages,
 			BilledChannelID: a.r.ChannelID,
@@ -227,9 +227,11 @@ func (s *Service) answered(ctx context.Context, a act, place, root, assistantID 
 	if err != nil {
 		return outcome{}, err
 	}
+	values := map[string]string{}
+	noteShown(a, place, values)
 	if m.Answer.Open() && !m.Deleted() {
 		if deadline := a.claim.StartedAt.Add(assistantDeadline); a.now.Before(deadline) {
-			return outcome{waitUntil: deadline, values: map[string]string{}}, nil
+			return outcome{waitUntil: deadline, values: values}, nil
 		}
 		return outcome{failed: workflows.ErrorTimedOut}, nil
 	}
@@ -239,7 +241,7 @@ func (s *Service) answered(ctx context.Context, a act, place, root, assistantID 
 	if failed := unanswered(m.Answer.Problem); failed != nil {
 		return *failed, nil
 	}
-	values := map[string]string{"steps." + a.step.ID + ".message": reply.String()}
+	values["steps."+a.step.ID+".message"] = reply.String()
 	if root == (uuid.UUID{}) && threadMode(a.step) == "run" {
 		values[runThread(place)] = reply.String()
 	}

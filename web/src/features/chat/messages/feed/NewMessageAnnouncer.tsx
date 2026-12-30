@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { FeedRow } from './feedRows';
 import { useNames } from '../../../people/directory';
+import { shownAuthor } from '../author';
 
 /** Tells a screen reader of a new message from someone else, wherever the
  * reader is in the feed. Older pages loading above change nothing here:
@@ -16,9 +17,9 @@ export function NewMessageAnnouncer({ rows, me }: { rows: FeedRow[]; me: string 
   const [said, setSaid] = useState({ text: '', count: 0 });
   if (newest && newest.key !== last) {
     setLast(newest.key);
-    if (last !== undefined && newest.message.authorId !== me)
+    if (last !== undefined && shownAuthor(newest.message) !== me)
       setSaid((s) => ({
-        text: t('chat.feed.newFrom', { name: name(newest.message.authorId) }),
+        text: t('chat.feed.newFrom', { name: name(shownAuthor(newest.message)) }),
         count: s.count + 1,
       }));
   }

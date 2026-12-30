@@ -10,7 +10,7 @@ columns chat.interactions: UPDATE (closed_at, people, ui, updated_at, wake_asked
 columns chat.labels: UPDATE (name)
 columns chat.members: UPDATE (hidden_at, last_read_id, read_at, read_seq, role)
 columns chat.message_versions: UPDATE (markdown)
-columns chat.messages: UPDATE (answer_closed_at, answer_held_for, answer_place, answer_problem, answer_state, answer_steps, answer_stopped_by, answer_waiting_for, cards, deleted_at, edited_at, no_previews, origin_author_id, origin_author_name, origin_changed_at, quote_of, seq)
+columns chat.messages: UPDATE (answer_closed_at, answer_held_for, answer_place, answer_problem, answer_state, answer_steps, answer_stopped_by, answer_waiting_for, cards, command, deleted_at, edited_at, no_previews, origin_author_id, origin_author_name, origin_changed_at, quote_of, seq)
 columns chat.poll_choices: UPDATE (selected)
 columns chat.poll_counters: UPDATE (votes)
 columns chat.polls: UPDATE (closed_at, reminded_at)

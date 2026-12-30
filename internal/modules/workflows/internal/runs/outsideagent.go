@@ -294,6 +294,7 @@ func (s *Service) question(a act, agent uuid.UUID) (string, error) {
 // message may be gone).
 func (s *Service) outsideCall(a act, call invocations.Invocation, deadline time.Time) (outcome, error) {
 	values := map[string]string{}
+	noteShown(a, call.ChannelID, values)
 	thread := runThread(call.ChannelID)
 	_, started := a.r.Data[thread]
 	if !started && call.ThreadRootID == (uuid.UUID{}) && threadMode(a.step) == "run" && !s.commandThreadStands(a, call.ChannelID) {

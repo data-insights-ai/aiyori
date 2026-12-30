@@ -189,6 +189,9 @@ func message(m records.AuthoredMessage) api.ExportedMessage {
 		Id: types.UUID(m.ID), ChannelId: types.UUID(m.ChannelID), ThreadRootId: optional(m.ThreadRootID), CreatedAt: m.CreatedAt, EditedAt: m.EditedAt,
 		Deleted: m.Deleted(), Encrypted: m.Encrypted, Text: m.Text,
 	}
+	if m.Typed {
+		out.Command = new(true)
+	}
 	if m.Embedding != nil {
 		out.Embedding = &api.ExportedEmbedding{Model: m.Embedding.Model, EmbeddedAt: m.Embedding.EmbeddedAt}
 	}

@@ -324,9 +324,12 @@ func (s *Service) personActor(owner context.Context, channelID uuid.UUID) (conte
 // person, the message marked as the workflow's (chat.Automation), which
 // readers see and which starts no workflow; any other workflow's own
 // account (account). Either way the message names the run, whose effect
-// an answer it asks for is.
+// an answer it asks for is; a question to an agent shows the run's command.
 func (s *Service) poster(ctx context.Context, a act, place uuid.UUID, msg *chat.NewMessage) (context.Context, *outcome, error) {
 	msg.Run = postingRun(a)
+	if a.step.Kind == "agent" {
+		msg.Command = typed(a, place)
+	}
 	if !a.w.Personal() {
 		return s.account(ctx, a, place)
 	}

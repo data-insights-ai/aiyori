@@ -736,6 +736,8 @@
       "sealedElsewhere": "Cifrado de extremo a extremo: el mensaje se abre en la conversación.",
       "agentLogged": "Cada llamada a un agente queda registrada.",
       "byWorkflow": "por el flujo de trabajo {{name}}",
+      "commandAsked": "Lo que preguntó el flujo de trabajo",
+      "commandTyped": "{{name}} escribió",
       "automationLabel": "{{name}}, por el flujo de trabajo {{workflow}}, a las {{time}}",
       "agent": "Agente",
       "agentOf": "Agente de {{name}}",

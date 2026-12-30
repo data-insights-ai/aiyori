@@ -13,9 +13,9 @@ SELECT chat.held(m.channel_id, m.author_id, m.created_at,
 FROM chat.messages m WHERE m.id = sqlc.arg(message_id)::uuid;
 
 -- name: KeepDeletedMessage :exec
--- Before the delete clears them, the message's cards stay for the hold.
-INSERT INTO chat.held_messages (message_id, deleted_by, deleted_at, cards)
-SELECT m.id, sqlc.arg(deleted_by)::uuid, sqlc.arg(deleted_at)::timestamptz, m.cards FROM chat.messages m WHERE m.id = sqlc.arg(message_id)::uuid
+-- Before the delete clears them, the message's cards and command stay for the hold.
+INSERT INTO chat.held_messages (message_id, deleted_by, deleted_at, cards, command)
+SELECT m.id, sqlc.arg(deleted_by)::uuid, sqlc.arg(deleted_at)::timestamptz, m.cards, m.command FROM chat.messages m WHERE m.id = sqlc.arg(message_id)::uuid
 ON CONFLICT (message_id) DO NOTHING;
 
 -- name: KeepDeletedVersions :exec

@@ -8921,6 +8921,8 @@ export interface components {
             deleted: boolean;
             /** @description The channel is end-to-end encrypted; the server has no text. */
             encrypted: boolean;
+            /** @description A command the person typed, which a workflow's or an assistant's message shows: text is the command, id that message. */
+            command?: boolean;
             /** @description The current text in Markdown; empty for a deleted or encrypted message. */
             text: string;
             embedding?: components["schemas"]["ExportedEmbedding"];
@@ -9367,6 +9369,18 @@ export interface components {
             /** @description The workflow's name when it posted; readers may not read the workflow itself. */
             workflowName: string;
         };
+        /** @description The command a person typed that the message comes from: a workflow's question to an agent that runs outside, whose markdown is what the workflow asked, or an assistant's answer it asked for. Clients show who typed what, and the question behind it. The author stays the workflow's account or the assistant. Absent on every other message, and once the message is deleted. */
+        MessageCommand: {
+            /**
+             * Format: uuid
+             * @description Who typed it.
+             */
+            userId: string;
+            /** @description The command and the text after it, as typed. */
+            text: string;
+            /** @description The workflow's name when it ran; readers may not read the workflow itself. */
+            workflowName: string;
+        };
         /** @description The display name and emoji an incoming webhook posted the message under, where its owner allows it (allowOverrides). The author stays the webhook's integration account; clients show both and mark the message as an app's. The icon is an emoji, never an image. */
         MessagePersona: {
             name: string;
@@ -9416,6 +9430,7 @@ export interface components {
             system?: components["schemas"]["SystemEvent"];
             persona?: components["schemas"]["MessagePersona"];
             automation?: components["schemas"]["MessageAutomation"];
+            command?: components["schemas"]["MessageCommand"];
             cards?: components["schemas"]["MessageCard"][];
             /** @description An import from another chat system (Mattermost) brought the message in; absent otherwise. Its author, time, thread and last text are the source's. */
             imported?: boolean;

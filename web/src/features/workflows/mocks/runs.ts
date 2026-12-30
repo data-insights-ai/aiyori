@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import { channelHasLabel } from '../../chat/mocks/labels';
+import { addMessage } from '../../chat/mocks/chatState';
+import { emitPosted } from '../../chat/mocks/fromBob';
+import { seededAccount } from '../../integrations/mocks/integrationAccounts';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { http } from '../../../mocks/http';
 import { pageInOrder } from '../../../mocks/keyset';
@@ -127,13 +130,32 @@ export function mockWorkflowCommandsIn(channelId: string) {
   }));
 }
 
-/** Typing a workflow's command starts its run, as runCommand does. */
-export function mockRunWorkflowCommand(channelId: string, name: string, text: string) {
+/** Typing a workflow's command starts its run, as runCommand does; its
+ * first step that asks an agent posts the question, with what was typed. */
+export function mockRunWorkflowCommand(
+  channelId: string,
+  name: string,
+  text: string,
+  threadRootId?: string,
+) {
   const w = commandWorkflowsIn(channelId).find((x) => x.definition.trigger.command === name);
   if (!w) return undefined;
   const r = startedRun(w, channelId, text);
   current().runs.push(r);
   runChanged(r);
+  const ask = w.definition.steps.find((s) => s.kind === 'agent');
+  if (ask && r.startedBy)
+    emitPosted(
+      addMessage(
+        channelId,
+        seededAccount('Deploy bot').id,
+        `<@${String(ask.agentId)}> ${String(ask.instruction)}`,
+        {
+          ...(threadRootId ? { threadRootId } : {}),
+          command: { userId: r.startedBy, text: `/${name} ${text}`.trim(), workflowName: w.name },
+        },
+      ),
+    );
   return { visibility: 'public' as const, workflowRunId: r.id };
 }
 

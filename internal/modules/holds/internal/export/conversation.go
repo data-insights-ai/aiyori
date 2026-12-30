@@ -39,7 +39,8 @@ type Member struct {
 
 // Message is one held message in messages-NNNNN.jsonl: every version, its
 // deletion, priority, acknowledgements, reactions and files, the name and
-// emoji a webhook posted it under and its cards; a system message its
+// emoji a webhook posted it under, its cards and the command it comes
+// from; a system message its
 // record (docs/explanation/system-messages.md) and no version. An encrypted
 // conversation's versions are its ciphertext
 // (docs/adr/0006-end-to-end-encryption.md).
@@ -55,6 +56,7 @@ type Message struct {
 	System       *chat.System      `json:"system,omitempty"`
 	Persona      *chat.Persona     `json:"persona,omitempty"`
 	Cards        []rich.Card       `json:"cards,omitempty"`
+	Command      *chat.Command     `json:"command,omitempty"`
 	Deleted      *Deletion         `json:"deleted,omitempty"`
 	Priority     *Priority         `json:"priority,omitempty"`
 	Acknowledged []Acknowledgement `json:"acknowledgements,omitempty"`
@@ -316,7 +318,7 @@ func conversationOf(c chat.Channel, members []chat.Member, history []MemberChang
 func messageOf(m records.HeldMessage) Message {
 	out := Message{ID: m.ID, ChannelID: m.ChannelID, ThreadRootID: m.ThreadRootID, AuthorID: m.AuthorID, CreatedAt: m.CreatedAt,
 		Imported: m.Imported, Encrypted: m.Encrypted, Versions: make([]Version, len(m.Versions)), System: m.System, Persona: m.Persona,
-		Cards: m.Cards}
+		Cards: m.Cards, Command: m.Command}
 	for i, v := range m.Versions {
 		out.Versions[i] = Version{Number: v.Number, Markdown: v.Markdown, CreatedAt: v.CreatedAt}
 	}

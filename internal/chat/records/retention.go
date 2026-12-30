@@ -33,6 +33,9 @@ type RetentionStore interface {
 	// MessagesByAuthor lists an author's messages older than the cursor
 	// id, newest first.
 	MessagesByAuthor(ctx context.Context, authorID, before uuid.UUID, limit int) ([]chat.Message, error)
+	// CommandsByUser lists the messages that show a command the person
+	// typed (chat.Command), older than the cursor id, newest first.
+	CommandsByUser(ctx context.Context, userID, before uuid.UUID, limit int) ([]chat.Message, error)
 	// ReactionsByUser lists a person's reactions, oldest first.
 	ReactionsByUser(ctx context.Context, userID uuid.UUID) ([]chat.Reaction, error)
 	// OwnedChannels lists the channels, not direct ones, the account owns.
@@ -213,31 +216,38 @@ const exportPage = 500
 // Text is empty for a deleted message and Encrypted marks one of an end-
 // to-end encrypted channel, whose text the server does not have.
 // Embedding says that the workspace search keeps a vector of its text.
+// Typed marks a command they typed that a workflow's or an assistant's
+// message shows: Text is the command, and of the message only where and
+// when it is.
 type AuthoredMessage struct {
 	chat.Message
 	Text      string
 	Encrypted bool
 	Embedding *chat.EmbeddingInfo
+	Typed     bool
 }
 
-// MessagesBy returns every message a person wrote, newest first, with its
+// MessagesBy returns every message a person wrote, newest first, then the
+// commands they typed that others' messages show, each with its
 // text from the body reader (Bodies), read a page at a time while the
 // sequence is consumed, for their data export (GDPR Art. 15, 20). It
 // checks no caller; the asking module does.
 func (s *Service) MessagesBy(ctx context.Context, authorID uuid.UUID) iter.Seq2[AuthoredMessage, error] {
 	return func(yield func(AuthoredMessage, error) bool) {
-		for before := uuid.Max(); before != (uuid.UUID{}); {
-			page, next, err := s.authoredPage(ctx, authorID, before)
-			if err != nil {
-				yield(AuthoredMessage{}, err)
-				return
-			}
-			for _, m := range page {
-				if !yield(m, nil) {
+		for _, read := range []func(context.Context, uuid.UUID, uuid.UUID) ([]AuthoredMessage, uuid.UUID, error){s.authoredPage, s.typedPage} {
+			for before := uuid.Max(); before != (uuid.UUID{}); {
+				page, next, err := read(ctx, authorID, before)
+				if err != nil {
+					yield(AuthoredMessage{}, err)
 					return
 				}
+				for _, m := range page {
+					if !yield(m, nil) {
+						return
+					}
+				}
+				before = next
 			}
-			before = next
 		}
 	}
 }
@@ -252,6 +262,23 @@ func (s *Service) authoredPage(ctx context.Context, authorID, before uuid.UUID) 
 	out, err := s.withText(ctx, page)
 	if err != nil || len(page) < exportPage {
 		return out, uuid.UUID{}, err
+	}
+	return out, page[len(page)-1].ID, nil
+}
+
+// typedPage is authoredPage for the commands they typed that others'
+// messages show.
+func (s *Service) typedPage(ctx context.Context, userID, before uuid.UUID) ([]AuthoredMessage, uuid.UUID, error) {
+	page, err := s.store.CommandsByUser(ctx, userID, before, exportPage)
+	if err != nil || len(page) == 0 {
+		return nil, uuid.UUID{}, err
+	}
+	out := make([]AuthoredMessage, len(page))
+	for i, m := range page {
+		out[i] = AuthoredMessage{ID: m.ID, ChannelID: m.ChannelID, ThreadRootID: m.ThreadRootID, CreatedAt: m.CreatedAt, Text: m.Command.Text, Typed: true}
+	}
+	if len(page) < exportPage {
+		return out, uuid.UUID{}, nil
 	}
 	return out, page[len(page)-1].ID, nil
 }

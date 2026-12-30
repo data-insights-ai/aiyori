@@ -187,6 +187,13 @@ func toChannel(c chat.ChannelView) api.Channel {
 	return out
 }
 
+func toCommand(c *chat.Command) *api.MessageCommand {
+	if c == nil {
+		return nil
+	}
+	return &api.MessageCommand{UserId: types.UUID(c.UserID), Text: c.Text, WorkflowName: c.Workflow}
+}
+
 // ToMessage is a message as the API shows it; app hands it to the modules
 // whose operations answer with a message.
 func ToMessage(ctx context.Context, m chat.MessageView) api.Message {
@@ -222,6 +229,7 @@ func ToMessage(ctx context.Context, m chat.MessageView) api.Message {
 	out.System = toSystem(m.System)
 	if !m.Deleted() { // a deleted message shows nothing of its words
 		out.Cards = api.CardsOf(m.Cards)
+		out.Command = toCommand(m.Command)
 	}
 	if a := m.Automation; a != nil {
 		out.Automation = &api.MessageAutomation{WorkflowName: a.Name}

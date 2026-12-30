@@ -6401,6 +6401,11 @@ components:
         encrypted:
           type: boolean
           description: The channel is end-to-end encrypted; the server has no text.
+        command:
+          type: boolean
+          description: >-
+            A command the person typed, which a workflow's or an assistant's
+            message shows: text is the command, id that message.
         text:
           type: string
           description: The current text in Markdown; empty for a deleted or encrypted message.
@@ -7304,6 +7309,29 @@ components:
           type: string
           maxLength: 80
           description: The workflow's name when it posted; readers may not read the workflow itself.
+    MessageCommand:
+      type: object
+      additionalProperties: false
+      required: [userId, text, workflowName]
+      description: >-
+        The command a person typed that the message comes from: a
+        workflow's question to an agent that runs outside, whose markdown
+        is what the workflow asked, or an assistant's answer it asked for.
+        Clients show who typed what, and the question behind it. The
+        author stays the workflow's account or the assistant. Absent on
+        every other message, and once the message is deleted.
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Who typed it.
+        text:
+          type: string
+          description: The command and the text after it, as typed.
+        workflowName:
+          type: string
+          maxLength: 80
+          description: The workflow's name when it ran; readers may not read the workflow itself.
     MessagePersona:
       type: object
       additionalProperties: false
@@ -7420,6 +7448,8 @@ components:
           $ref: "#/components/schemas/MessagePersona"
         automation:
           $ref: "#/components/schemas/MessageAutomation"
+        command:
+          $ref: "#/components/schemas/MessageCommand"
         cards:
           type: array
           maxItems: 10

@@ -36,6 +36,81 @@ func (q *Queries) ChannelsCreatedBy(ctx context.Context, createdBy uuid.UUID) ([
 	return items, nil
 }
 
+const commandsByUser = `-- name: CommandsByUser :many
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation, command FROM chat.messages
+WHERE command IS NOT NULL AND command->>'userId' = $1::text AND id < $2::uuid
+ORDER BY id DESC LIMIT $3::int
+`
+
+type CommandsByUserParams struct {
+	UserID string
+	Before uuid.UUID
+	Max    int32
+}
+
+// The commands a person typed that others' messages show.
+func (q *Queries) CommandsByUser(ctx context.Context, arg CommandsByUserParams) ([]ChatMessage, error) {
+	rows, err := q.db.Query(ctx, commandsByUser, arg.UserID, arg.Before, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChatMessage{}
+	for rows.Next() {
+		var i ChatMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.AuthorID,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+			&i.ThreadRootID,
+			&i.AlsoInChannel,
+			&i.AnswerState,
+			&i.AnswerProblem,
+			&i.AnswerFor,
+			&i.AnswerTo,
+			&i.QuoteOf,
+			&i.QuoteAuthorID,
+			&i.QuoteCreatedAt,
+			&i.AnswerWaitingFor,
+			&i.AnswerPlace,
+			&i.AnswerSteps,
+			&i.AnswerClosedAt,
+			&i.AnswerStoppedBy,
+			&i.AnswerEventRule,
+			&i.AgentDepth,
+			&i.OriginID,
+			&i.OriginAuthorID,
+			&i.OriginAuthorName,
+			&i.OriginChangedAt,
+			&i.Imported,
+			&i.Priority,
+			&i.RequestAck,
+			&i.System,
+			&i.Persona,
+			&i.Cards,
+			&i.LastReplyID,
+			&i.AnswerHeldFor,
+			&i.Seq,
+			&i.NoPreviews,
+			&i.AnswerWorkflowRun,
+			&i.ReadGrant,
+			&i.ReadGrantDocuments,
+			&i.Automation,
+			&i.Command,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteAcknowledgementsBy = `-- name: DeleteAcknowledgementsBy :exec
 WITH taken AS (
     DELETE FROM chat.acknowledgements a USING chat.messages m
@@ -279,7 +354,7 @@ func (q *Queries) MakeOwner(ctx context.Context, arg MakeOwnerParams) error {
 }
 
 const messagesByAuthor = `-- name: MessagesByAuthor :many
-SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation FROM chat.messages WHERE author_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation, command FROM chat.messages WHERE author_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
 `
 
 type MessagesByAuthorParams struct {
@@ -338,6 +413,7 @@ func (q *Queries) MessagesByAuthor(ctx context.Context, arg MessagesByAuthorPara
 			&i.ReadGrant,
 			&i.ReadGrantDocuments,
 			&i.Automation,
+			&i.Command,
 		); err != nil {
 			return nil, err
 		}
@@ -494,7 +570,8 @@ func (q *Queries) UnlinkQuotesOf(ctx context.Context, ids []uuid.UUID) error {
 
 const visitorMessages = `-- name: VisitorMessages :many
 SELECT m.id, m.channel_id FROM chat.messages m
-WHERE (m.author_id = $1::uuid OR m.answer_for = $1::uuid)
+WHERE (m.author_id = $1::uuid OR m.answer_for = $1::uuid
+        OR (m.command IS NOT NULL AND m.command->>'userId' = $1::uuid::text))
     AND m.id > $2::uuid
     AND NOT EXISTS (
         SELECT FROM chat.messages t
@@ -522,7 +599,8 @@ type VisitorMessagesRow struct {
 	ChannelID uuid.UUID
 }
 
-// A demo visitor's messages and the assistants' answers to them, but
+// A demo visitor's messages, the assistants' answers to them and the
+// workflows' messages that show a command the visitor typed, but
 // those whose thread (a reply's: the reply) a hold covers in any message,
 // which stay (docs/explanation/legal-holds.md). It locks them, so no
 // reply joins their threads until the transaction ends; HeldThreads then
@@ -558,11 +636,15 @@ func (q *Queries) VisitorMessages(ctx context.Context, arg VisitorMessagesParams
 const visitorTrace = `-- name: VisitorTrace :many
 SELECT m.id, m.channel_id FROM chat.messages m
 LEFT JOIN chat.messages r ON r.id = m.thread_root_id
-WHERE ((m.author_id = $1::uuid OR m.answer_for = $1::uuid) OR (r.author_id = $1::uuid OR r.answer_for = $1::uuid))
+WHERE ((m.author_id = $1::uuid OR m.answer_for = $1::uuid
+        OR (m.command IS NOT NULL AND m.command->>'userId' = $1::uuid::text)) OR (r.author_id = $1::uuid OR r.answer_for = $1::uuid
+        OR (r.command IS NOT NULL AND r.command->>'userId' = $1::uuid::text)))
   AND NOT EXISTS (
       SELECT FROM chat.messages t
-      WHERE (t.id = CASE WHEN (m.author_id = $1::uuid OR m.answer_for = $1::uuid) THEN m.id ELSE r.id END
-             OR t.thread_root_id = CASE WHEN (m.author_id = $1::uuid OR m.answer_for = $1::uuid) THEN m.id ELSE r.id END)
+      WHERE (t.id = CASE WHEN (m.author_id = $1::uuid OR m.answer_for = $1::uuid
+        OR (m.command IS NOT NULL AND m.command->>'userId' = $1::uuid::text)) THEN m.id ELSE r.id END
+             OR t.thread_root_id = CASE WHEN (m.author_id = $1::uuid OR m.answer_for = $1::uuid
+        OR (m.command IS NOT NULL AND m.command->>'userId' = $1::uuid::text)) THEN m.id ELSE r.id END)
         AND chat.held(t.channel_id, t.author_id, t.created_at,
             $2::text[], $3::uuid[], $4::timestamptz[], $5::timestamptz[])
   )
@@ -582,7 +664,8 @@ type VisitorTraceRow struct {
 }
 
 // Every message a demo visitor's erasure removes outside its own
-// channels: its messages, the answers to it and the threads they start,
+// channels: its messages, the answers to it, those that show a command it
+// typed and the threads they start,
 // but those that stay as a hold covers the thread (a reply's of the
 // visitor: the reply) they go with, as VisitorMessages leaves them.
 func (q *Queries) VisitorTrace(ctx context.Context, arg VisitorTraceParams) ([]VisitorTraceRow, error) {

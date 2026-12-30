@@ -4,6 +4,16 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { regional } from '../../../i18n/regional';
+import { CommandLine, CommandQuestion } from './CommandParts';
+import {
+  AutomationBadge,
+  KindBadge,
+  OriginBadge,
+  PersonaAvatar,
+  asked,
+  shownAuthor,
+  useMessageNaming,
+} from './author';
 import { AnswerBody, answerOpen, NotAskedNotice } from '../answers';
 import { useClock } from '../../people/preferences';
 import { useTimeZone } from '../../people';
@@ -13,8 +23,6 @@ import { EditForm } from '../composer';
 import { InteractiveMessage } from '../forms';
 import { PollMessage } from '../polls';
 import { Markdown } from '../markdown';
-import { PersonaAvatar } from './PersonaAvatar';
-import { AutomationBadge, KindBadge, OriginBadge } from './AuthorBadges';
 import { MessageCards } from './MessageCards';
 import { MessageActions, useMessageGestures } from '../actions';
 import { MessageMarks } from './MessageMarks';
@@ -25,39 +33,9 @@ import { slot } from '../../slots';
 import { useMe } from '../../identity';
 import { Acknowledgements, PriorityMark } from '../priority';
 import { Avatar, ProfileCard } from '../../people/profile';
-import { avatarOf, type Person, usePeople } from '../../people/directory';
+import { avatarOf, type Person } from '../../people/directory';
 import '../chat.css';
 import './messages.css';
-
-/** A message's author (from the directory) and time as shown, in the
- * workspace's time zone, and the label that names it. */
-export function useMessageNaming(message: Message) {
-  const { t, i18n } = useTranslation();
-  const person = usePeople()(message.authorId);
-  const clock = useClock();
-  const timeZone = useTimeZone();
-  // A message from a shared channel's other side names its author there;
-  // the account it is posted as names that workspace. A webhook's message
-  // may name the name it posts under.
-  const author = message.persona
-    ? message.persona.name
-    : message.origin
-      ? message.origin.authorName || t('chat.message.removedAuthor')
-      : person.displayName;
-  const time = new Date(message.createdAt).toLocaleTimeString(regional(i18n.language), {
-    hour: '2-digit',
-    minute: '2-digit',
-    ...zoned(timeZone),
-    ...clock,
-  });
-  const key = message.automation
-    ? 'chat.message.automationLabel'
-    : message.authorKind === 'agent'
-      ? 'chat.message.agentLabel'
-      : 'chat.message.label';
-  const workflow = message.automation?.workflowName;
-  return { person, author, time, label: t(key, { name: author, time, workflow }) };
-}
 
 /** One message: its author and time unless it continues their group, the
  * text as Markdown, its reactions, its thread and the actions on hover or
@@ -189,8 +167,8 @@ function Gutter({
       ) : message.persona ? (
         <PersonaAvatar persona={message.persona} />
       ) : (
-        <WithPresence userId={message.authorId}>
-          <ProfileCard userId={message.authorId} name={author} quiet>
+        <WithPresence userId={shownAuthor(message)}>
+          <ProfileCard userId={shownAuthor(message)} name={author} quiet>
             <Avatar {...avatarOf(person)} alt={t('profile.cardOf', { name: author })} />
           </ProfileCard>
         </WithPresence>
@@ -234,6 +212,7 @@ function Text({
   if (message.answer)
     return (
       <>
+        {message.command && <CommandLine command={message.command} />}
         <MessageParts place="answer" message={message} />
         <AnswerBody
           id={message.id}
@@ -245,6 +224,7 @@ function Text({
         />
       </>
     );
+  if (asked(message)) return <CommandQuestion message={message} />;
   return (
     <>
       {message.quote && <QuoteSource quote={message.quote} />}
@@ -368,20 +348,21 @@ function Head({
   time: string;
   continued: boolean;
 }) {
-  const status = usePerson(message.authorId)?.status;
+  const status = usePerson(shownAuthor(message))?.status;
   if (continued && !message.priority) return null;
   return (
     <div className="msg-head">
-      <ProfileCard userId={message.authorId} name={author}>
+      <ProfileCard userId={shownAuthor(message)} name={author}>
         <bdi className="msg-author">{author}</bdi>
       </ProfileCard>
       {status && <StatusMark status={status} />}{' '}
       {message.origin ? (
         <OriginBadge accountId={message.authorId} />
       ) : (
-        <KindBadge kind={message.authorKind} authorId={message.authorId} />
+        !asked(message) && <KindBadge kind={message.authorKind} authorId={message.authorId} />
       )}
       <AutomationBadge automation={message.automation} />
+      {asked(message) && <AutomationBadge automation={message.command} />}
       <PriorityMark priority={message.priority} />
       <time className="msg-time" dateTime={message.createdAt}>
         {time}

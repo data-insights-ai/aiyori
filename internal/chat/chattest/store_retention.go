@@ -85,6 +85,11 @@ func (s *Store) MessagesByAuthor(_ context.Context, authorID, before uuid.UUID, 
 	return s.listed(func(m chat.Message) bool { return m.AuthorID == authorID }, limit, -1, before), nil
 }
 
+// CommandsByUser implements chat.Store.
+func (s *Store) CommandsByUser(_ context.Context, userID, before uuid.UUID, limit int) ([]chat.Message, error) {
+	return s.listed(func(m chat.Message) bool { return m.Command != nil && m.Command.UserID == userID }, limit, -1, before), nil
+}
+
 // ReactionsByUser implements chat.Store.
 func (s *Store) ReactionsByUser(_ context.Context, userID uuid.UUID) ([]chat.Reaction, error) {
 	defer s.lock()()

@@ -227,6 +227,7 @@ type post struct {
 	// the display name it posted under.
 	files   []uuid.UUID
 	persona *chat.Persona
+	command *chat.Command
 }
 
 func (c *fakeChat) caller(ctx context.Context) uuid.UUID {
@@ -389,7 +390,7 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	c.messages[in.ID] = m
 	c.bodies[in.ID] = in.Markdown
 	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown, automation: in.Automation,
-		files: in.AttachmentIDs, persona: in.Persona, run: in.Run,
+		files: in.AttachmentIDs, persona: in.Persona, run: in.Run, command: in.Command,
 	})
 	if in.Asks != nil {
 		if err := c.asking(ctx, channelID, in); err != nil {

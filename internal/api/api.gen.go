@@ -11181,9 +11181,12 @@ type ExportedMembership struct {
 type ExportedMessage struct {
 	Cards     *[]MessageCard     `json:"cards,omitempty"`
 	ChannelId openapi_types.UUID `json:"channelId"`
-	CreatedAt time.Time          `json:"createdAt"`
-	Deleted   bool               `json:"deleted"`
-	EditedAt  *time.Time         `json:"editedAt,omitempty"`
+
+	// Command A command the person typed, which a workflow's or an assistant's message shows: text is the command, id that message.
+	Command   *bool      `json:"command,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
+	Deleted   bool       `json:"deleted"`
+	EditedAt  *time.Time `json:"editedAt,omitempty"`
 
 	// Embedding The workspace search keeps a vector of the message's text, made by this model (provider/model) at this time; absent when it keeps none.
 	Embedding *ExportedEmbedding `json:"embedding,omitempty"`
@@ -12912,10 +12915,13 @@ type Message struct {
 	ChannelId  openapi_types.UUID `json:"channelId"`
 
 	// Ciphertext In an end-to-end encrypted channel, the current version as the MLS PrivateMessage the author's browser encrypted, in standard base64; the server cannot read it (ADR 0006). Absent elsewhere and when deleted.
-	Ciphertext *string    `json:"ciphertext,omitempty"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	Deleted    bool       `json:"deleted"`
-	EditedAt   *time.Time `json:"editedAt,omitempty"`
+	Ciphertext *string `json:"ciphertext,omitempty"`
+
+	// Command The command a person typed that the message comes from: a workflow's question to an agent that runs outside, whose markdown is what the workflow asked, or an assistant's answer it asked for. Clients show who typed what, and the question behind it. The author stays the workflow's account or the assistant. Absent on every other message, and once the message is deleted.
+	Command   *MessageCommand `json:"command,omitempty"`
+	CreatedAt time.Time       `json:"createdAt"`
+	Deleted   bool            `json:"deleted"`
+	EditedAt  *time.Time      `json:"editedAt,omitempty"`
 
 	// Following For a thread's first message, whether the caller follows its thread (followThread, unfollowThread): as they chose, or else as its author, by a reply or a mention; absent for a reply.
 	Following *bool              `json:"following,omitempty"`
@@ -13021,6 +13027,18 @@ type MessageChange struct {
 
 	// Markdown The new text, 1 to 40000 characters; absent keeps the text.
 	Markdown *string `json:"markdown,omitempty"`
+}
+
+// MessageCommand The command a person typed that the message comes from: a workflow's question to an agent that runs outside, whose markdown is what the workflow asked, or an assistant's answer it asked for. Clients show who typed what, and the question behind it. The author stays the workflow's account or the assistant. Absent on every other message, and once the message is deleted.
+type MessageCommand struct {
+	// Text The command and the text after it, as typed.
+	Text string `json:"text"`
+
+	// UserId Who typed it.
+	UserId openapi_types.UUID `json:"userId"`
+
+	// WorkflowName The workflow's name when it ran; readers may not read the workflow itself.
+	WorkflowName string `json:"workflowName"`
 }
 
 // MessageGoneProblem The problem a retry gets once the message its first request posted was edited or deleted: the message's id, none of its text.

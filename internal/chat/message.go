@@ -73,6 +73,8 @@ type Message struct {
 	// Automation names the person's own workflow that posted the message
 	// for its author; nil for every other message.
 	Automation *Automation
+	// Command is the command the message comes from; nil for every other.
+	Command *Command
 	// Cards are the structured blocks under the text that an incoming
 	// webhook or an import gave it (CheckCards); nil for most messages.
 	Cards []rich.Card

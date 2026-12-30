@@ -376,6 +376,10 @@ the run's input, which the steps read as the trigger's value
 `trigger.text`. The run starts as you; what it posts appears as its
 steps act.
 
+When the workflow asks an agent, everyone sees your command as you typed
+it, with your name. **What the workflow asked** under it opens the
+question the agent got.
+
 Typed in a thread, the run posts and asks there, unless a step's
 **Thread** is **In the channel**. An agent it asks that is a member of the
 channel reads that thread, so you can ask about what was said without

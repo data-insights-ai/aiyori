@@ -253,6 +253,7 @@ export function addMessage(
     attachmentIds?: string[];
     quote?: components['schemas']['MessageQuote'];
     priority?: components['schemas']['MessagePriority'];
+    command?: components['schemas']['MessageCommand'];
   } = {},
 ): Message {
   const { createdAt = new Date().toISOString(), threadRootId, alsoInChannel, quote } = options;
@@ -271,6 +272,7 @@ export function addMessage(
     saved: false,
     ...(threadRootId === undefined ? {} : { threadRootId, alsoInChannel: alsoInChannel ?? false }),
     ...(quote ? { quote } : {}),
+    ...(options.command ? { command: options.command } : {}),
     ...(priority ? { priority } : {}),
     ...(options.ciphertext === undefined ? {} : { ciphertext: options.ciphertext }),
   };

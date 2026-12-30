@@ -12,6 +12,7 @@ import { ListPageHeader } from '../../../ui/page/TopBar';
 import { useServerText, useTitle, useChannel } from '..';
 import { useSetFollowing } from '../actions';
 import { useExcerpt } from '../markdown';
+import { shownAuthor, shownText } from '../messages/author';
 import { useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
 import { avatarOf, usePeople } from '../../people/directory';
@@ -146,9 +147,9 @@ function ThreadRow({ thread }: { thread: FollowedThread }) {
   const when = useShortWhen();
   const { root } = thread;
   const channel = useChannel(root.channelId);
-  const said = useServerText(root.channelId, root.markdown);
+  const said = useServerText(root.channelId, shownText(root));
   const unfollow = useSetFollowing();
-  const author = people(root.authorId);
+  const author = people(shownAuthor(root));
   const where = channel.data ? title(channel.data, me) : '';
   // A direct conversation's title is the other person's name: "Rene in
   // Rene" would read like a channel.

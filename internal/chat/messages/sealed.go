@@ -133,7 +133,7 @@ func sealedOnly(in chat.NewMessage) error {
 	switch {
 	case strings.TrimSpace(in.Markdown) != "":
 		return fmt.Errorf("%w: markdown: empty in an end-to-end encrypted channel; the text goes into ciphertext", chat.ErrInvalidInput)
-	case in.Structured() || in.Persona != nil || in.Automation != nil || in.Origin != (chat.Origin{}) || in.AgentDepth != 0:
+	case in.Structured() || in.Persona != nil || in.Automation != nil || in.Command != nil || in.Origin != (chat.Origin{}) || in.AgentDepth != 0:
 		return fmt.Errorf("%w: an end-to-end encrypted message carries only ciphertext and files", chat.ErrInvalidInput)
 	case in.AlsoInChannel && in.ThreadRootID == (uuid.UUID{}):
 		return fmt.Errorf("%w: alsoInChannel: only for a reply", chat.ErrInvalidInput)

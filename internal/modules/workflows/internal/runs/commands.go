@@ -116,7 +116,7 @@ func (c Commands) Run(ctx context.Context, at module.SlashContext, run module.Sl
 	if err != nil {
 		return module.SlashResult{}, true, fmt.Errorf("%w: %w", workflows.ErrForbidden, err)
 	}
-	d, err := c.s.startIn(identity.WithPrincipal(ctx, p), w.ID, at.Channel.ID, run.ThreadRootID, run.Arguments)
+	d, err := c.s.startIn(identity.WithPrincipal(ctx, p), w.ID, at.Channel.ID, run)
 	if err != nil {
 		return module.SlashResult{}, true, err
 	}
@@ -184,11 +184,16 @@ func holding(ctx context.Context) bool {
 }
 
 // The run's data of the command's place as the caller of one that works
-// everywhere saw it, which its event sends, and of the thread a command was
-// typed in: a definition cannot name them.
+// everywhere saw it, which its event sends, of the thread a command was
+// typed in, of the command a person typed for others to see and the
+// workflow's name then (keepTyped), and that a message shows it: a
+// definition cannot name them.
 const (
 	commandPlaceName = "command.placeName"
 	commandThread    = "command.threadRootId"
+	commandName      = "command.name"
+	commandWorkflow  = "command.workflowName"
+	commandShown     = "command.shown"
 )
 
 // commandRoot is the thread the run's command was typed in, zero for none
@@ -279,6 +284,11 @@ func (c Commands) runNow(ctx context.Context, w workflows.Workflow, cmd *command
 	}
 	if run.ThreadRootID != (uuid.UUID{}) {
 		data[commandThread] = run.ThreadRootID.String()
+	}
+	if cmd.visibility == string(module.SlashPublic) && at.Channel.Kind != chat.KindDirect {
+		if err := s.keepTyped(ctx, w, at.Caller.UserID, run.Name, data); err != nil {
+			return module.SlashResult{}, err
+		}
 	}
 	if run.Arguments != "" {
 		data["trigger.text"] = run.Arguments

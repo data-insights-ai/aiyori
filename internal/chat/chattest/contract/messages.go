@@ -59,6 +59,7 @@ func storedMessages(t *testing.T, s Store) {
 		System:   &chat.System{Kind: chat.SystemAdded, UserID: bob},
 		Persona:  &chat.Persona{Name: "Build", Emoji: "🔧"},
 		Cards:    []rich.Card{{Title: "Deploy"}},
+		Command:  &chat.Command{UserID: ada, Text: "/deploy now", Workflow: "Deploy"},
 	}
 	if err := s.InsertMessage(ctx, full); err != nil {
 		t.Fatal(err)
@@ -112,15 +113,16 @@ func editedAndDeleted(t *testing.T, s Store) {
 	if got := must(s.MessageByID(ctx, m.ID))(t); got.EditedAt == nil || !got.EditedAt.Equal(at(3)) || got.DeletedAt != nil {
 		t.Errorf("edited: %+v", got)
 	}
-	carded := chat.Message{ID: uuid.NewV7(), ChannelID: c.ID, AuthorID: ada, CreatedAt: at(4), Cards: []rich.Card{{Title: "Deploy"}}}
+	carded := chat.Message{ID: uuid.NewV7(), ChannelID: c.ID, AuthorID: ada, CreatedAt: at(4), Cards: []rich.Card{{Title: "Deploy"}},
+		Command: &chat.Command{UserID: ada, Text: "/deploy now", Workflow: "Deploy"}}
 	if err := s.InsertMessage(ctx, carded); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.MarkDeleted(ctx, carded.ID, at(5)); err != nil {
 		t.Fatal(err)
 	}
-	if got := must(s.MessageByID(ctx, carded.ID))(t); got.DeletedAt == nil || !got.DeletedAt.Equal(at(5)) || got.Cards != nil {
-		t.Errorf("deleted, without its cards: %+v", got)
+	if got := must(s.MessageByID(ctx, carded.ID))(t); got.DeletedAt == nil || !got.DeletedAt.Equal(at(5)) || got.Cards != nil || got.Command != nil {
+		t.Errorf("deleted, without its cards and command: %+v", got)
 	}
 }
 

@@ -263,7 +263,7 @@ const runHandler = http.post(
       source === 'agent'
         ? runPersonal(body.name, args)
         : source === 'workflow'
-          ? mockRunWorkflowCommand(channelId, body.name, args)
+          ? mockRunWorkflowCommand(channelId, body.name, args, thread)
           : registered
             ? runRegistered(channelId, registered, args, thread)
             : runBuiltin(channelId, body.name, args, thread);

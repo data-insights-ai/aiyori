@@ -2,8 +2,8 @@
 import { Badge } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
-import type { Message } from '..';
-import { usePeople } from '../../people/directory';
+import type { Message } from '../..';
+import { usePeople } from '../../../people/directory';
 
 /** What wrote a message that no person wrote, beside its name (docs/explanation/agents.md,
  * "One thing: the agent"): "Agent" for one that runs in Aiyori, "Agent ·

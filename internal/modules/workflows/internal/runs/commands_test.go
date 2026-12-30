@@ -5,6 +5,7 @@ package runs_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
 
 const (
@@ -333,5 +335,117 @@ func TestTheWorkflowsNamesAreTheWorkspaceWorkflowsCommands(t *testing.T) {
 	got, err := w.runs.Commands().Names(context.Background())
 	if err != nil || !slices.Equal(got, []string{"triage"}) {
 		t.Errorf("names: %v %v", got, err)
+	}
+}
+
+// The first agent a command's run asks where it was typed shows who typed
+// what, in the thread or at the top: an agent outside in the question, a
+// hosted one in its answer. A second question, one in another channel and
+// what no person typed show none.
+func TestTheQuestionOfACommandShowsWhatWasTyped(t *testing.T) {
+	w := newWorld(t)
+	agent := w.outside.agent
+	w.accounts.kinds[agent] = identity.KindService
+	w.chat.join(w.channel, agent)
+	w.chat.join(w.second, agent)
+	ask := func(id, extra string) string {
+		return `{"id":"` + id + `","kind":"agent","agentId":"` + agent.String() + `","instruction":"Help"` + extra + `}`
+	}
+	root := w.chat.message(w.channel, w.member, "Which title?", identity.KindPerson)
+	typed := func(command, steps string) post {
+		w.create(`{"trigger":{"kind":"command","command":"` + command + `"},"steps":[` + steps + `]}`)
+		_, _, err := w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel),
+			module.SlashRun{Name: command, Arguments: "find a title", ThreadRootID: root})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.work()
+		return w.chat.posts[len(w.chat.posts)-1]
+	}
+	first := typed("ask-grok", ask("a", "")+","+ask("b", ""))
+	if c := first.command; c == nil || c.UserID != w.member || c.Text != "/ask-grok find a title" || c.Workflow == "" {
+		t.Errorf("the question shows %+v", c)
+	}
+	w.agentPosts(root, "Done")
+	if second := w.chat.posts[len(w.chat.posts)-1]; second.id == first.id || second.author == agent || second.command != nil {
+		t.Errorf("the second question %+v shows the command again", second)
+	}
+	if there := typed("ask-there", ask("a", `,"place":"`+w.second.String()+`"`)); there.channel != w.second || there.command != nil {
+		t.Errorf("the question in another channel %+v", there)
+	}
+	_, woken := w.startAssistant("release 7")
+	if woken.Command != nil {
+		t.Errorf("a start nobody typed shows %+v", woken.Command)
+	}
+}
+
+// What a message shows as a person's words is what they typed, whatever the
+// workflow is called when its step runs; an agent's call shows none.
+func TestACommandShownIsTheOneTyped(t *testing.T) {
+	w := newWorld(t)
+	w.chat.join(w.channel, w.bot)
+	def := func(command string) string {
+		return `{"trigger":{"kind":"command","command":"` + command + `"},"steps":[{"id":"w","kind":"wait","minutes":5},` +
+			`{"id":"a","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Help"}]}`
+	}
+	wf := w.create(def("deploy"))
+	robot := uuid.NewV7()
+	w.accounts.kinds[robot] = identity.KindService
+	w.chat.join(w.channel, robot)
+	for _, by := range []uuid.UUID{w.member, robot} {
+		_, _, err := w.runs.Commands().Run(w.as(by), w.at(by, w.channel), module.SlashRun{Name: "deploy", Arguments: "prod"})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.work()
+	renamed := wf
+	renamed.Name, renamed.Definition = "Farewell", []byte(def("i-resign"))
+	renamed.Version++
+	if err := w.store.Update(t.Context(), renamed, wf, true, w.owner, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	w.now = w.now.Add(6 * time.Minute)
+	_, err := w.store.WakeRuns(t.Context(), w.now, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	shown := map[uuid.UUID]string{}
+	for _, r := range w.chat.woken() {
+		if r.Command != nil {
+			shown[r.Command.UserID] = r.Command.Text + " by " + r.Command.Workflow
+		}
+	}
+	if want := map[uuid.UUID]string{w.member: "/deploy prod by " + wf.Name}; !maps.Equal(shown, want) {
+		t.Errorf("shown %v, want %v", shown, want)
+	}
+}
+
+// Once the account of the person who typed it is erased, a waiting run
+// shows no command: there is nobody to show it under.
+func TestACommandOfAnErasedPersonIsNotShown(t *testing.T) {
+	w := newWorld(t)
+	w.chat.join(w.channel, w.bot)
+	w.create(`{"trigger":{"kind":"command","command":"deploy"},"steps":[{"id":"w","kind":"wait","minutes":5},` +
+		`{"id":"a","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Help"}]}`)
+	_, _, err := w.runs.Commands().Run(w.as(w.member), w.at(w.member, w.channel), module.SlashRun{Name: "deploy", Arguments: "prod"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	_, _, err = w.store.ErasePerson(t.Context(), w.member, w.now, workflowstest.NoHolds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.now = w.now.Add(6 * time.Minute)
+	_, err = w.store.WakeRuns(t.Context(), w.now, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	woken := w.chat.woken()
+	if len(woken) != 1 || woken[0].Command != nil {
+		t.Errorf("woken %+v, want once and without a command", woken)
 	}
 }

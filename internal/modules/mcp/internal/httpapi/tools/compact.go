@@ -34,6 +34,9 @@ type message struct {
 	// System is what a system message records, as words (its text is
 	// empty): "joined", "added <name>", "renamed from <a> to <b>".
 	System string `json:"system,omitempty"`
+	// Command is what a person typed that a workflow's question or an
+	// agent's answer comes from: "/name text, typed by <name>".
+	Command string `json:"command,omitempty"`
 	// Cards are the structured blocks a webhook posted under the text
 	// (Mattermost's and Slack's message attachments).
 	Cards []api.MessageCard `json:"cards,omitempty"`
@@ -75,6 +78,9 @@ func (l *lookup) compact(m api.Message) message {
 	out.System = l.system(m.System)
 	if m.Cards != nil && !m.Deleted {
 		out.Cards = *m.Cards
+	}
+	if c := m.Command; c != nil && !m.Deleted {
+		out.Command = c.Text + ", typed by " + l.name(c.UserId.String())
 	}
 	if r := []rune(out.Text); len(r) > maxText {
 		out.Text, out.Truncated = string(r[:maxText]), true

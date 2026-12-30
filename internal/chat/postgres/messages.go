@@ -37,8 +37,8 @@ func messageRow(m chat.Message) gen.InsertMessageParams {
 		QuoteAuthorID: nullable(m.Quote.AuthorID), QuoteCreatedAt: quotedAt(m.Quote), AgentDepth: safecast.IntToInt16(m.AgentDepth),
 		OriginID: nullable(m.Origin.ID), OriginAuthorID: nullable(m.Origin.AuthorID), OriginAuthorName: originName(m.Origin),
 		OriginChangedAt: originChangedAt(m.Origin), EditedAt: m.EditedAt, Imported: m.Imported, System: toJSON(m.System), Persona: toJSON(m.Persona),
-		Automation: toJSON(m.Automation),
-		Cards:      cardsJSON(m.Cards), Priority: ptr(string(m.Priority.Level)), RequestAck: m.Priority.RequestAck,
+		Automation: toJSON(m.Automation), Command: toJSON(m.Command),
+		Cards: cardsJSON(m.Cards), Priority: ptr(string(m.Priority.Level)), RequestAck: m.Priority.RequestAck,
 		NoPreviews: m.NoPreviews, AnswerWorkflowRun: nullable(m.Answer.WorkflowRun),
 		ReadGrant: ptr(string(m.ReadGrant.Reach)), ReadGrantDocuments: readGrantDocuments(m.ReadGrant),
 	}
