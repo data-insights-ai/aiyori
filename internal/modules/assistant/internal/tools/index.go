@@ -208,9 +208,9 @@ func (x Index) missing() []string {
 }
 
 // visiting is what an assistant misses where it is no member (ForVisitor).
-const visiting = "- Whatever reads or changes this conversation beyond your answer (its documents, record, polls, forms, reactions, files, " +
-	"follow-ups and the search): you are no member here. Someone who manages the channel's members adds you to the channel, " +
-	"then the person asks again; to a direct conversation between people nobody can add you, so there they ask you in a channel " +
+const visiting = "- This conversation's documents, record, polls, forms, reactions, files and follow-ups, and the search: " +
+	"you are no member here. Someone who manages the channel's members adds you to the channel; " +
+	"to a direct conversation between people nobody can add you, so there they ask you in a channel " +
 	"you are in or in their direct conversation with you."
 
 // restricted is why a run misses a connector its assistant may not use.

@@ -3546,6 +3546,7 @@
         "slides_edit": "{{name}} möchte diese Google-Präsentation bearbeiten.",
         "my_mail_draft": "{{name}} möchte diese Mail als Entwurf in Ihr Gmail legen.",
         "my_mail_send": "{{name}} möchte diese Mail aus Ihrem Gmail senden.",
+        "create_document_in_channel": "{{name}} möchte dieses Dokument in einem anderen Kanal erstellen. Alle, die den Kanal lesen, können es lesen.",
         "my_mail_modify": "{{name}} möchte die Labels dieser Mail in Ihrem Gmail ändern."
       },
       "step": {
@@ -3572,6 +3573,7 @@
       "formulasBody": "Zellen, die mit = beginnen, werden zu Formeln. Eine Formel kann eine Webadresse laden und dabei Daten der Tabelle an die Betreiber dieser Adresse senden. Bestätigen Sie nur, wenn Sie diese Formeln verlangt haben.",
       "field": {
         "account": "Google-Konto",
+        "channel": "Kanal",
         "mailId": "Antwort auf die E-Mail",
         "mail": "E-Mail",
         "threadId": "Alle E-Mails der Unterhaltung",
@@ -3596,6 +3598,7 @@
         "remove": "Zu entfernende Labels",
         "description": "Beschreibung",
         "text": "Text",
+        "markdown": "Text",
         "edits": "Änderungen, in dieser Reihenfolge"
       },
       "kind": {

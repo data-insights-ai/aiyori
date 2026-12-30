@@ -336,7 +336,7 @@ func (p Ports) call(w http.ResponseWriter, r *http.Request, run grantedRun, c ca
 		return
 	case reachable:
 	}
-	if !t.OwnData() {
+	if t.TakesMaterial() {
 		run.at.Material = foreign.Claimed(c.At.Material)
 	}
 	input := c.Input

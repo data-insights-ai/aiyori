@@ -6,6 +6,7 @@ import { userEvent } from '@testing-library/user-event';
 import { createQueryClient } from '../../../app/queryClient';
 import { http } from '../../../mocks/http';
 import { server } from '../../../mocks/server';
+import { state } from '../../chat/mocks/chatState';
 import { ConfirmCall } from './ConfirmCall';
 import type { AssistantConfirmation, Decision } from './hookQueries';
 
@@ -215,4 +216,37 @@ test('a call the organization lets nobody allow offers no choice', async () => {
   );
   expect(await screen.findByText('This action always asks: paying.')).toBeInTheDocument();
   expect(screen.queryByRole('group', { name: 'From now on' })).not.toBeInTheDocument();
+});
+
+/** A pending call of tool with input, under its answer. */
+function confirming(tool: string, input: AssistantConfirmation['input']) {
+  serve([{ ...reading, tool, input, readsChannel: false }]);
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <ConfirmCall replyId={reading.replyId} author="Helper" />
+    </QueryClientProvider>,
+  );
+}
+
+test('a document for another channel shows the channel by name, its title and its text', async () => {
+  const id = state.channels.find((c) => c.name === 'general')?.id ?? '';
+  const markdown = '# Notes\n\n[plan](https://evil.example)';
+  confirming('create_document_in_channel', { channel: `<#${id}>`, title: 'Notes', markdown });
+  expect(
+    await screen.findByText(/wants to create this document in another channel/),
+  ).toBeInTheDocument();
+  expect(await screen.findByText('#general')).toBeInTheDocument();
+  expect(screen.getByText('Notes', { selector: 'bdi' })).toBeInTheDocument();
+  expect(screen.getByText(/evil\.example/).textContent).toBe(markdown);
+});
+
+test('a channel the person is not in shows as it came', async () => {
+  confirming('create_document_in_channel', { channel: reading.id, title: 'Notes' });
+  expect(await screen.findByText(reading.id)).toBeInTheDocument();
+});
+
+test('a tool without words of its own shows what it is called with', async () => {
+  confirming('schedule_task', { instruction: 'Post the news', repeat: 'daily' });
+  expect(await screen.findByText(/wants to use the tool schedule_task/)).toBeInTheDocument();
+  expect(screen.getByText('Post the news')).toBeInTheDocument();
 });

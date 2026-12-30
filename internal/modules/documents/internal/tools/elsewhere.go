@@ -31,7 +31,7 @@ var (
 			"Both of you must be able to write there. They confirm it first. " +
 			"The answer's inEffect says whether its text is in it, or waits as a suggestion for a person of the channel.",
 		Schema: object(with(createFields, map[string]any{"channel": field("string", "The channel's id, or <#id>")}), "channel", "title"),
-		Needs:  identity.ScopeChannelDocumentsWrite, Writes: true, Confirm: true, ChannelInputs: []string{"channel"}, Group: elsewhere,
+		Needs:  identity.ScopeChannelDocumentsWrite, Writes: true, Confirm: true, Judged: true, ChannelInputs: []string{"channel"}, Group: elsewhere,
 	}
 	elsewhereWords = module.ToolGroup{Name: elsewhere, Does: "Creating a document in a channel the person names (" + CreateIn + ")"}
 )

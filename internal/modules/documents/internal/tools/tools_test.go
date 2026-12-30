@@ -174,7 +174,7 @@ func (a asked) offersCreateIn() bool {
 		a.t.Fatal(err)
 	}
 	return slices.ContainsFunc(offer.Tools, func(tool module.AssistantTool) bool {
-		return tool.Name == tools.CreateIn && tool.Confirm && !tool.Inside && slices.Equal(tool.ChannelInputs, []string{"channel"})
+		return tool.Name == tools.CreateIn && tool.Confirm && tool.TakesMaterial() && !tool.Inside && slices.Equal(tool.ChannelInputs, []string{"channel"})
 	})
 }
 

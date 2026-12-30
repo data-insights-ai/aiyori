@@ -3546,6 +3546,7 @@
         "slides_edit": "{{name}} wants to edit this Google Slides presentation.",
         "my_mail_draft": "{{name}} wants to put this mail into your Gmail as a draft.",
         "my_mail_send": "{{name}} wants to send this mail from your Gmail.",
+        "create_document_in_channel": "{{name}} wants to create this document in another channel. Everyone who reads the channel can read it.",
         "my_mail_modify": "{{name}} wants to change the labels of this mail in your Gmail."
       },
       "step": {
@@ -3572,6 +3573,7 @@
       "formulasBody": "Cells starting with = become formulas. A formula can load a web address and send the spreadsheet's data with it to whoever runs that address. Confirm only if you asked for these formulas.",
       "field": {
         "account": "Google account",
+        "channel": "Channel",
         "mailId": "In reply to the mail",
         "mail": "Mail",
         "threadId": "Every mail of the conversation",
@@ -3596,6 +3598,7 @@
         "remove": "Labels to remove",
         "description": "Description",
         "text": "Text",
+        "markdown": "Text",
         "edits": "Changes, in this order"
       },
       "kind": {

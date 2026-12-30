@@ -50,7 +50,7 @@ func TestTheNoteSaysWhatIsMissingAndWhereItIsFixed(t *testing.T) {
 		t.Errorf("a group of a limited connector:\n%s", limited)
 	}
 	visitor := Index{Visitor: true}.Note(offersAll{}, "", nil)
-	if !strings.Contains(visitor, "its documents") || !strings.Contains(visitor, "adds you to the channel") {
+	if !strings.Contains(visitor, "'s documents") || !strings.Contains(visitor, "adds you to the channel") {
 		t.Errorf("where it is no member:\n%s", visitor)
 	}
 	if (Index{}).Note(offersAll{}, "", nil) != "" {

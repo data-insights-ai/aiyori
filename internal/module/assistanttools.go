@@ -62,7 +62,7 @@ type AssistantToolContext struct {
 	WorkflowID uuid.UUID `json:"workflowId,omitzero"`
 	RunDepth   int       `json:"runDepth,omitzero"`
 	// Material is what the run read and was given, as it says itself, with a
-	// call of a tool Inside or one that Drafts: a source trusts only what it reads again.
+	// call of a tool that TakesMaterial: a source trusts only what it reads again.
 	Material []foreign.Material `json:"material,omitzero"`
 }
 
@@ -120,6 +120,9 @@ type AssistantTool struct {
 	// Material, to mark in the draft what came from no person. Rules that
 	// deny or ask still hold.
 	Drafts bool `json:"drafts,omitempty"`
+	// Judged says it writes, as the assistant, in another conversation than
+	// the run's, and its source judges that against the run's Material.
+	Judged bool `json:"judged,omitempty"`
 	// Sends says its input may reach people besides the person (a mail's
 	// recipients, an event's attendees, a file or document others may
 	// share or open): after any tool result in the same answer it asks the
@@ -158,6 +161,9 @@ type AssistantTool struct {
 // answer is then held for them in a shared conversation, and a write asks
 // them first.
 func (t AssistantTool) OwnData() bool { return !t.Inside && !t.Drafts }
+
+// TakesMaterial says a call carries what the run read (Material).
+func (t AssistantTool) TakesMaterial() bool { return t.Inside || t.Drafts || t.Judged }
 
 // ToolResult is a tool's result: the text the model reads, and what the
 // tool read at the outside service (a file, a mail or a calendar with its

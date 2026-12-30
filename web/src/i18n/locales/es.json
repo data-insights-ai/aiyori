@@ -3546,6 +3546,7 @@
         "slides_edit": "{{name}} quiere editar esta presentación de Google.",
         "my_mail_draft": "{{name}} quiere guardar este correo como borrador en su Gmail.",
         "my_mail_send": "{{name}} quiere enviar este correo desde su Gmail.",
+        "create_document_in_channel": "{{name}} quiere crear este documento en otro canal. Todas las personas que leen el canal pueden leerlo.",
         "my_mail_modify": "{{name}} quiere cambiar las etiquetas de este correo en su Gmail."
       },
       "step": {
@@ -3572,6 +3573,7 @@
       "formulasBody": "Las celdas que empiezan por = se convierten en fórmulas. Una fórmula puede cargar una dirección web y enviar con ella datos de la hoja a quien gestione esa dirección. Confirme solo si pidió estas fórmulas.",
       "field": {
         "account": "Cuenta de Google",
+        "channel": "Canal",
         "mailId": "En respuesta al correo",
         "mail": "Correo",
         "threadId": "Todos los correos de la conversación",
@@ -3596,6 +3598,7 @@
         "remove": "Etiquetas que se quitan",
         "description": "Descripción",
         "text": "Texto",
+        "markdown": "Texto",
         "edits": "Cambios, en este orden"
       },
       "kind": {

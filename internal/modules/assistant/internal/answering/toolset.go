@@ -6,7 +6,6 @@ import (
 	"context"
 	"log/slog"
 	"maps"
-	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -101,9 +100,7 @@ func (ts *toolset) toolsOf(
 	if visitor {
 		tools.ForVisitor(set, j)
 	}
-	if slices.ContainsFunc(modules.Tools, func(t module.AssistantTool) bool { _, ok := set[t.Name]; return ok && t.OwnData() }) {
-		call.System += tools.ModuleToolRules
-	}
+	call.System += tools.RulesOf(modules.Tools, set)
 	index := tools.Index{Modules: modules.Missing, Groups: modules.Groups, Connectors: conns, ModulesErr: modulesErr, Visitor: visitor}
 	return ts.offered(ctx, j, run, call, chain, set, index), chain, set, nil
 }
