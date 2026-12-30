@@ -32,8 +32,10 @@
 - `find_channel`: Channels the caller is in, and public ones, whose name contains the query; member says whether the caller is in it.
 - `get_file`: A file of a message of a few MiB: its name and type, then the file (an image as an image, any other embedded); a larger one over HTTP.
 - `read_record`: A channel's decisions, open questions and action items that people confirmed, or with proposed the proposals that wait for them.
+- `read_question`: For an agent that Aiyori's webhook called: the message that asked it, whole, with the messages before it that it may read. Takes the ids of the request, and its handle where the agent is no member of the conversation. Answer with answer_question.
 - `describe_api`: The rest of the API for call_api: without arguments its tags, with tag that tag's operations, with operation its description and input schema. Lists only what this key may call.
 - `send_message`: Post to a channel (#name or id) or a person (@name: the direct conversation, opened the first time), or reply in a thread (thread, with or without to); file_ids attach uploads. Names that match more than one are refused with the candidates.
+- `answer_question`: For an agent that Aiyori's webhook called: post the answer in the question's thread. Takes the ids of the request with its replyId, which a waiting workflow goes on with, and its handle where the agent is no member of the conversation.
 - `create_poll`: Post a poll in a channel (#name or id), a direct conversation (@name) or a thread: the question and 2 or more options, at most the workspace's maximum. One choice, changeable votes and open ballots unless given otherwise; closesAt closes it by itself, remindAt reminds those who have not voted once. People vote with answer_form.
 - `upload_file`: Upload a file of a few MiB (base64; a larger one goes over HTTP) for a conversation; send it with send_message file_ids.
 - `react`: Add an emoji reaction to a message, or take it back with remove.

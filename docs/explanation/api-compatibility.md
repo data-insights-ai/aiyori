@@ -77,7 +77,7 @@ crashed; nothing compared the contract between releases.
   streams, or takes a file, a form or more than 1 MiB. Every key records
   who asked from the moment its lock is taken, so erasing a person
   deletes every answer kept for them, those still being answered too.
-  `call_api`, `send_message`, `schedule_message`, `remind_me`,
+  `call_api`, `send_message`, `answer_question`, `schedule_message`, `remind_me`,
   `propose_message` and `start_workflow` take an `idempotency_key` and
   pass a key derived from it to each keyed operation they call.
 - **Federation** carries a protocol version per share, because its two

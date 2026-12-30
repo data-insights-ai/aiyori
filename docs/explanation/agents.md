@@ -208,6 +208,10 @@ access stays as it is.
     with `Aiyori-Owner-Access` or with a key's channel limit into a
     union: a call carries the handle or the owner's handle, not both,
     and a handle reads only its grant, whatever the key may read.
+    It comes in the header `Aiyori-Invocation` or as an argument of the
+    MCP tools `read_question` and `answer_question`, for a client whose
+    headers are fixed; both are checked alike. As an argument the agent's
+    model sees it, which is why it opens nothing without the credential.
   - It reads nothing outside the grant and writes nothing but the reply,
     in a public channel too: a call that carries the handle reads only
     the grant there, so what the handle promises holds everywhere. The

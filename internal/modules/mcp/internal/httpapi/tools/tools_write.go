@@ -65,10 +65,7 @@ func (o *ops) sendMessage(ctx context.Context, in sendIn) (sentOut, error) {
 	if err != nil {
 		return sentOut{}, err
 	}
-	out := sentOut{ID: m.Id.String(), Conversation: l.label(c)}
-	if m.ThreadRootId != nil {
-		out.ThreadRoot = m.ThreadRootId.String()
-	}
+	out := sentOut{ID: m.Id.String(), Conversation: l.label(c), ThreadRoot: threadRoot(m)}
 	var names []string
 	for _, n := range maybe.Value(m.NotAsked) {
 		names = append(names, l.name(n.AgentId.String())+" ("+string(n.Reason)+")")

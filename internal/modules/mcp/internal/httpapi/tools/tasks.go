@@ -68,6 +68,10 @@ func readingTools(o *ops, logger *slog.Logger) []httpapi.TaskTool {
 		{Name: "read_record", Register: httpapi.Handler(logger, o.readRecord),
 			Offer:       withMay(withNeeds(titled(read, "Read a channel's record"), "listChannelEntries", "listMyChannels"), lookupOps...),
 			Description: "A channel's decisions, open questions and action items that people confirmed, or with proposed the proposals that wait for them."},
+		{Name: "read_question", Register: httpapi.Handler(logger, o.readQuestion),
+			Offer: withMay(withNeeds(titled(read, "Read a question asked by webhook"), "getMessage", "listMessages", "listReplies"), lookupOps...),
+			Description: "For an agent that Aiyori's webhook called: the message that asked it, whole, with the messages before it that it may read. " +
+				"Takes the ids of the request, and its handle where the agent is no member of the conversation. Answer with answer_question."},
 		{Name: "describe_api", Register: httpapi.Handler(logger, o.DescribeAPI),
 			Offer: titled(read, "Describe the API"),
 			Description: "The rest of the API for call_api: without arguments its tags, with tag that tag's operations, " +
@@ -81,6 +85,10 @@ func writingTools(o *ops, logger *slog.Logger) []httpapi.TaskTool {
 			Offer: withMay(withNeeds(httpapi.Offer{Title: "Send a message"}, "postMessage", "listMyChannels"), targetOps...),
 			Description: "Post to a channel (#name or id) or a person (@name: the direct conversation, opened the first time), " +
 				"or reply in a thread (thread, with or without to); file_ids attach uploads. Names that match more than one are refused with the candidates."},
+		{Name: "answer_question", Register: httpapi.Handler(logger, o.answerQuestion),
+			Offer: withNeeds(httpapi.Offer{Title: "Answer a question asked by webhook"}, "postMessage", "getMessage", "getChannel"),
+			Description: "For an agent that Aiyori's webhook called: post the answer in the question's thread. Takes the ids of the request with its replyId, " +
+				"which a waiting workflow goes on with, and its handle where the agent is no member of the conversation."},
 		{Name: "create_poll", Register: httpapi.Handler(logger, o.createPoll), Schema: pollSchema(),
 			Offer: withMay(withNeeds(httpapi.Offer{Title: "Create a poll"}, "postMessage", "listMyChannels"), targetOps...),
 			Description: "Post a poll in a channel (#name or id), a direct conversation (@name) or a thread: the question and 2 or more options, " +
