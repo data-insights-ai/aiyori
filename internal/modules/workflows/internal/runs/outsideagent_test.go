@@ -170,7 +170,7 @@ func TestAStepWaitsForAnAgentOutside(t *testing.T) {
 	w := newWorld(t)
 	run, question := w.asksOutside("")
 	asked := stepask.Read(w.outside.agent, question.text)
-	if asked.Instruction != "Check {{trigger.text}}" || asked.Material["trigger.text"] != "the plan" {
+	if asked.Instruction != "Check (the text typed after the command, below as trigger.text)" || asked.Material["trigger.text"] != "the plan" {
 		t.Errorf("the question %q", question.text)
 	}
 	if a := w.outside.asked[0]; a.Asker.UserID != w.owner || !a.Until.Equal(w.now.Add(24*time.Hour)) {
@@ -190,6 +190,24 @@ func TestAStepWaitsForAnAgentOutside(t *testing.T) {
 	}
 }
 
+// A command typed without a text says so where the instruction names it,
+// and sends no material: the agent takes no name for a value.
+func TestAnAgentOutsideIsToldThatNothingWasTyped(t *testing.T) {
+	w := newWorld(t)
+	w.chat.join(w.channel, w.outside.agent)
+	if _, err := w.runs.Start(w.as(w.member), w.outsideFlow("").ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if len(w.chat.posts) != 1 {
+		t.Fatalf("posts %+v", w.chat.posts)
+	}
+	asked := stepask.Read(w.outside.agent, w.chat.posts[0].text)
+	if asked.Instruction != "Check (nothing was typed after the command)" || asked.Material != nil {
+		t.Errorf("asked %+v", asked)
+	}
+}
+
 // What someone typed reaches the agent as material, never as the owner's
 // words: it cannot leave its block, mention anyone or stand in the
 // instruction.
@@ -206,7 +224,7 @@ func TestAnAgentOutsideGetsValuesApartFromTheInstruction(t *testing.T) {
 	}
 	text := w.chat.posts[0].text
 	asked := stepask.Read(w.outside.agent, text)
-	if asked.Instruction != "Check {{trigger.text}}" || asked.Material["trigger.text"] != hostile {
+	if asked.Instruction != "Check (the text typed after the command, below as trigger.text)" || asked.Material["trigger.text"] != hostile {
 		t.Errorf("asked %+v", asked)
 	}
 	if strings.Contains(text, "<@channel>") || strings.Contains(text, "\n<") || strings.Count(text, "\n```") != 2 {
@@ -319,7 +337,7 @@ func TestAnUnreachableAgentOutsideFailsTheStep(t *testing.T) {
 }
 
 // An agent the owner may not ask there posts nothing and fails the step as
-// agentLost.
+// agentNotMember.
 func TestAnAgentOutsideThatMayNotBeAskedFailsTheStep(t *testing.T) {
 	w := newWorld(t)
 	started, err := w.runs.Start(w.as(w.member), w.outsideFlow("").ID, "it")
@@ -327,8 +345,8 @@ func TestAnAgentOutsideThatMayNotBeAskedFailsTheStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.work()
-	if d := w.run(started.ID); d.State != workflows.RunFailed || d.Error != workflows.ErrorAgentLost {
-		t.Errorf("run %s %s; want agentLost", d.State, d.Error)
+	if d := w.run(started.ID); d.State != workflows.RunFailed || d.Error != workflows.ErrorAgentNotMember {
+		t.Errorf("run %s %s; want agentNotMember", d.State, d.Error)
 	}
 	if len(w.chat.messages) != 0 {
 		t.Errorf("messages %+v; want none", w.chat.messages)

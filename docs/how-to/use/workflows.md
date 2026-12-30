@@ -229,6 +229,9 @@ messages:
   same agent without an answer, the step asks in the channel instead. An agent that is no member of the channel is asked only where
   a mention of it by the person the workflow acts for would be
   ([Agents](agents.md)).
+- Under the chosen agent the editor says when it is not in the channel and
+  cannot answer there, or gets only the question and not the thread. Add it
+  to the channel, or as the channel's owner let it read the thread.
 - **Stop waiting after … minutes** says how long the step waits: 1440 (24
   hours) when empty, from 5 minutes to 10080 (7 days). Without an answer
   by then the step fails with **The agent did not answer in time.**, and **If it fails**
@@ -479,7 +482,9 @@ example:
 | **Whom it acts for left or lost access.** | that person left the workspace or lost the channel |
 | **Whom it acts for no longer reaches a place it uses.** | they left or lost a channel a step uses |
 | **Its account is gone.** | an admin disabled the workflow's account |
-| **Its agent is gone.** | the agent may no longer answer there |
+| **Its agent is switched off or may no longer answer.** | someone disabled or deleted the agent, or the channel is archived |
+| **Its agent is not a member of the channel where a step asks it.** | add the agent there, then enable the workflow again |
+| **Assistants are off in the channel where a step asks one.** | the channel's settings turned them off |
 | **Its agent reached a limit.** | a spending limit or billing refused the answer. An agent at its runs per hour only fails the run; the workflow stays on |
 | **The workspace no longer allows a step's kind.** | an admin removed a kind of step from the policy |
 | **A run held more data than allowed.** | a run passed the data limit |

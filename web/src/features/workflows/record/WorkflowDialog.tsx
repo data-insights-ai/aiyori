@@ -21,6 +21,7 @@ import { RunState, useReason } from '../run';
 import { writeWorkflowFile } from '../file';
 import { useWorkflowName } from '../workflowName';
 import { useDeleteWorkflow, useResumeIn, useSetEnabled } from './actions';
+import { AgentsThere } from './AgentsThere';
 import { ChannelPauses } from './ChannelPauses';
 import {
   WorkflowState,
@@ -104,6 +105,7 @@ export function WorkflowDialog({
           )}
           <Fact label={t('workflows.record.version')}>{workflow.version}</Fact>
         </FactList>
+        <AgentsThere workflow={workflow} />
         <WorkflowActions workflow={workflow} onStart={onStart} onEdit={onEdit} back={back} />
         {/* A channel's list shows only its own pause: the overview lists them all. */}
         {workflow.channelId === undefined && <ChannelPauses workflow={workflow} />}

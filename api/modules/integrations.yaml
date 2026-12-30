@@ -668,7 +668,7 @@ components:
       properties:
         instruction:
           type: string
-          description: The workflow owner's instruction, which names its values in double braces.
+          description: The workflow owner's instruction. Where it uses a value, it says that the value is below, by its name in `material`, or that there is none.
         material:
           type: object
           additionalProperties:

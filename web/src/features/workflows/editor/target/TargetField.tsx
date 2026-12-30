@@ -3,10 +3,12 @@ import { Select, Stack } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
 import { ChannelField } from '../../../assistant';
+import { useMe } from '../../../identity';
+import { AgentThere } from '../../../invocations/access';
 import { usePersonLookup } from '../../../people/directory';
 import { PeoplePicker } from '../../../people/picker';
 import { type FieldProps, useEditing } from '../context';
-import { setAt } from '../draft';
+import { at, setAt } from '../draft';
 import { useAskableAgents } from './agents';
 import { NamedField } from './NamedField';
 import { useReferenceLabel } from '../TextValue';
@@ -126,15 +128,28 @@ export function PeopleField({ id, field, value, set, text, references }: FieldPr
 }
 
 /** An enabled agent, in Aiyori or outside, by name; an agent is never a
- * value a run produced. */
+ * value a run produced. Under it what keeps it from answering in the
+ * step's place, where the definition names that. */
 export function AgentField(props: FieldProps) {
   const { t } = useTranslation();
+  const { definition, home } = useEditing();
+  // Whoever saves a workflow is whom it acts for.
+  const me = useMe().data?.id;
+  const { place = home.channelId } = (at(definition, props.path.slice(0, -1)) ?? {}) as {
+    place?: unknown;
+  };
+  const named = typeof place === 'string' && place !== '' && !reference(place);
   return (
-    <NamedField
-      field={props}
-      offered={useAskableAgents(props.value)}
-      unknown={t('workflows.editor.unknownAgent')}
-    />
+    <div>
+      <NamedField
+        field={props}
+        offered={useAskableAgents(props.value)}
+        unknown={t('workflows.editor.unknownAgent')}
+      />
+      {named && typeof props.value === 'string' && props.value !== '' && (
+        <AgentThere agentId={props.value} channelId={place} asker={me} />
+      )}
+    </div>
   );
 }
 

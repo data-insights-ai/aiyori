@@ -2257,6 +2257,16 @@
     }
   },
   "invocations": {
+    "there": {
+      "notMember": "{{name}} is not in {{place}} and cannot answer there: the workflow pauses when it asks.",
+      "assistantsOff": "Assistants are off in {{place}}: the workflow pauses when it asks {{name}}.",
+      "readsQuestion": "{{name}} is not in {{place}}. It gets only the question, not the messages before it in the thread. If you let it read the thread, those messages go to its operator outside Aiyori.",
+      "letRead": "Let {{name}} read the thread",
+      "add": "Add {{name}} to {{place}}",
+      "ownerNotMember": "{{name}} cannot answer in {{place}}: whoever it belongs to is not in the channel. Add that person first, then {{name}}.",
+      "added": "{{name}} is now in {{place}}.",
+      "reads": "{{name}} now reads the thread it is asked in."
+    },
     "tab": "Agents",
     "settings": {
       "intro": "Agents are the accounts that answer for people. Each runs in Aiyori or outside, as an outside tool that reaches Aiyori with its own keys. Every call of an agent is logged."
@@ -5117,7 +5127,9 @@
       "dataLimit": "A run held more data than allowed.",
       "inputTooLong": "What the step sends is too long for a message: a connector's input to be shown for a yes, or an agent's question.",
       "inputRestricted": "Whoever allows a connector step's call may not read the restricted data it sends.",
-      "agentLost": "Its agent is gone.",
+      "agentLost": "Its agent is switched off or may no longer answer.",
+      "agentNotMember": "Its agent is not a member of the channel where a step asks it. Add it there, then turn the workflow on again.",
+      "assistantsOff": "Assistants are off in the channel where a step asks one.",
       "agentLimit": "Its agent reached a limit.",
       "agentUnreachable": "Its agent could not be reached.",
       "agentTimedOut": "The agent did not answer in time.",

@@ -2,6 +2,7 @@
 import { useMe } from '../../identity';
 import type { MentionAgents } from '../../slots';
 import { useChannelAgentAccess } from '../queries';
+import { admitsOutside } from './conversation';
 
 /**
  * Which agents that are no member the mention list offers (ADR 0040,
@@ -23,11 +24,7 @@ export const mentionAgents: MentionAgents = function useMentionable(channel) {
     if (!channel || !open || !access) return false;
     if (!access.mentionWithoutMembership || access.switchedOff) return false;
     if (agent.kind !== 'agent') return false;
-    if (agent.runtime === 'external') {
-      if (agent.askable !== true) return false;
-      if (agent.ownerId === undefined) return true;
-      return members.has(agent.ownerId) && (agent.askers === 'members' || agent.ownerId === me);
-    }
+    if (agent.runtime === 'external') return admitsOutside(access, agent, members, me);
     return agent.runtime === 'hosted' && channel.kind !== 'direct';
   };
 };

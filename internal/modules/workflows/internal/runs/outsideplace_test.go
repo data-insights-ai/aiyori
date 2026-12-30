@@ -63,7 +63,7 @@ func TestAnAgentThatLeftFailsTheStep(t *testing.T) {
 	w.chat.mu.Unlock()
 	w.now = w.now.Add(lookAgain)
 	w.round()
-	w.ended(run, workflows.RunFailed, workflows.ErrorAgentLost, invocations.OutcomeStopped)
+	w.ended(run, workflows.RunFailed, workflows.ErrorAgentNotMember, invocations.OutcomeStopped)
 }
 
 // An answer whose event another job hears at the same time still wakes the
@@ -118,6 +118,6 @@ func TestAnUpkeepAsksNoAgentOutside(t *testing.T) {
 	}
 	w.work()
 	if d := w.run(started.ID); d.Error != workflows.ErrorAgentLost || len(w.chat.posts) != 0 {
-		t.Errorf("run %s %s, posts %+v; want agentLost and none", d.State, d.Error, w.chat.posts)
+		t.Errorf("run %s %s, posts %+v; want none posted", d.State, d.Error, w.chat.posts)
 	}
 }

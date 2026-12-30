@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { type Channel, useMembers } from '../../chat';
-import { usePersonLookup } from '../../people/directory';
+import { type Person, usePersonLookup } from '../../people/directory';
 import { readsMore } from '../grants';
 import { type ChannelAgentAccess, useChannelAgentAccess } from '../queries';
 
@@ -33,4 +33,21 @@ export function agentsReadingMore(
       people.length > 0 &&
       people.every((p) => access.consents.some((c) => c.agentId === agent && c.memberId === p)),
   );
+}
+
+/** Whether `asker` may ask an outside agent that is no member here, as the
+ * server admits it: the switches are on, the agent can be asked at all
+ * (askable), and a person's agent only where that person is a member, and
+ * only for them unless they let members ask it (askers). An asker that is
+ * no person (a workspace workflow's account) is undefined. */
+export function admitsOutside(
+  access: ChannelAgentAccess,
+  agent: Person,
+  members: ReadonlySet<string>,
+  asker: string | undefined,
+): boolean {
+  if (!access.mentionWithoutMembership || access.switchedOff || agent.askable !== true)
+    return false;
+  if (agent.ownerId === undefined) return true;
+  return members.has(agent.ownerId) && (agent.askers === 'members' || agent.ownerId === asker);
 }

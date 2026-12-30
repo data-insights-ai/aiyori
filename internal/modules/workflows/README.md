@@ -341,7 +341,7 @@ versions, checks them against the catalog of kinds, and runs them.
   the values it names apart from it as material (chat's `stepask`), with
   the ask for the owner (`chat.NewMessage.Asks`): chat asks the
   invocations module in the post's transaction and posts nothing where the
-  agent may not be asked (`agentLost`). The call (port `OutsideAgents`)
+  agent may not be asked (`agentNotMember`). The call (port `OutsideAgents`)
   is open while the step waits, a day unless `deadlineMinutes` says (7
   days at most). `message.posted` of a service account that answers it
   wakes the run (`AgentAnswered`); every 10 minutes the step looks whether
@@ -357,8 +357,8 @@ versions, checks them against the catalog of kinds, and runs them.
   (`ownerPosts`, as every step that acts in a place) and the assistant
   answers there (an active account, a member, with the channel's
   assistants on; read as the assistant as identity rebuilds it,
-  `PrincipalOf`), else the run fails as `placeLost`
-  or `agentLost` and the workflow pauses. The run is for the owner,
+  `PrincipalOf`), else the run fails as `placeLost`, `agentLost`,
+  `agentNotMember` or `assistantsOff` and the workflow pauses. The run is for the owner,
   who requested it: it starts within the owner's own runs of the hour
   (`AI_RUNS_PER_PERSON_PER_HOUR`) and within the event-rule runs of the hour of the
   workflow's channel, which pays it wherever the step answers

@@ -42,11 +42,6 @@ Decisions deliberately postponed, with the reason. Open work is in
   mail; a per-domain egress proxy for sandboxes, so a command or script
   can be allowed for a host instead of by tool; origin sets for reading
   and writing in the browser, and a watch mode for sensitive sites.
-- **Upgrade test from the previous release.** Starting the last tag with
-  data, migrating to HEAD and running the old web build against the new
-  API in the release gate. Not yet: the semver rule, `oasdiff` and the
-  forced reload cover the client side; comes back with the first outside
-  installations.
 - **Firefox and desktop WebKit in the browser tests.** Chromium and the
   phone project cover the app; comes back when a browser-specific bug
   shows up.

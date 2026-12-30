@@ -149,7 +149,7 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 		return posted{place: place}, nil, err
 	}
 	if errors.Is(err, chat.ErrAgentNotAsked) {
-		return posted{}, &outcome{failed: workflows.ErrorAgentLost, lost: true}, nil
+		return posted{}, &outcome{failed: workflows.ErrorAgentNotMember, lost: true}, nil
 	}
 	if Refused(err) {
 		return posted{}, &outcome{failed: workflows.ErrorStepFailed}, nil

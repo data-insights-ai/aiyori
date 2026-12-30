@@ -149,7 +149,8 @@ const (
 	SubjectWorkflow = "workflow"
 	// PauseFailures is why a workflow paused after the policy's failed
 	// runs in a row; the others are the error codes ownerLost, placeLost,
-	// formDeleted, accountLost, agentLost, agentLimit and stepNotAllowed.
+	// formDeleted, accountLost, agentLost, agentNotMember, assistantsOff,
+	// agentLimit and stepNotAllowed.
 	PauseFailures = "failures"
 )
 
@@ -172,9 +173,15 @@ var pausedLines = map[string]notify.Line{
 	ErrorAccountLost: {"en": "A workflow paused in {place}: an admin disabled its account",
 		"de": "Ein Workflow wurde in {place} pausiert: Ein Admin hat sein Konto deaktiviert",
 		"es": "Un flujo de trabajo se pausó en {place}: un administrador desactivó su cuenta"},
-	ErrorAgentLost: {"en": "A workflow paused in {place}: its agent may not answer where a step asks it",
-		"de": "Ein Workflow wurde in {place} pausiert: Sein Agent darf dort, wo ein Schritt ihn fragt, nicht antworten",
-		"es": "Un flujo de trabajo se pausó en {place}: su agente no puede responder donde un paso lo consulta"},
+	ErrorAgentLost: {"en": "A workflow paused in {place}: its agent is switched off or may no longer answer",
+		"de": "Ein Workflow wurde in {place} pausiert: Sein Agent ist deaktiviert oder darf nicht mehr antworten",
+		"es": "Un flujo de trabajo se pausó en {place}: su agente está desactivado o ya no puede responder"},
+	ErrorAgentNotMember: {"en": "A workflow paused in {place}: its agent is not a member where a step asks it",
+		"de": "Ein Workflow wurde in {place} pausiert: Sein Agent ist dort, wo ein Schritt ihn fragt, kein Mitglied",
+		"es": "Un flujo de trabajo se pausó en {place}: su agente no es miembro del lugar donde un paso lo consulta"},
+	ErrorAssistantsOff: {"en": "A workflow paused in {place}: assistants are off where a step asks one",
+		"de": "Ein Workflow wurde in {place} pausiert: Dort, wo ein Schritt einen Assistenten fragt, sind Assistenten ausgeschaltet",
+		"es": "Un flujo de trabajo se pausó en {place}: los asistentes están desactivados donde un paso consulta a uno"},
 	ErrorAgentLimit: {"en": "A workflow paused in {place}: a limit or billing stopped its agent",
 		"de": "Ein Workflow wurde in {place} pausiert: Ein Limit oder die Abrechnung hat seinen Agenten gestoppt",
 		"es": "Un flujo de trabajo se pausó en {place}: un límite o la facturación detuvo a su agente"},

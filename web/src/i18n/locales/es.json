@@ -2257,6 +2257,16 @@
     }
   },
   "invocations": {
+    "there": {
+      "notMember": "{{name}} no está en {{place}} y no puede responder allí: el flujo de trabajo se pausa cuando lo consulta.",
+      "assistantsOff": "Los asistentes están desactivados en {{place}}: el flujo de trabajo se pausa cuando consulta a {{name}}.",
+      "readsQuestion": "{{name}} no está en {{place}}. Solo recibe la pregunta, no los mensajes anteriores del hilo. Si le permite leer el hilo, esos mensajes van a su operador fuera de Aiyori.",
+      "letRead": "Permitir que {{name}} lea el hilo",
+      "add": "Añadir a {{name}} a {{place}}",
+      "ownerNotMember": "{{name}} no puede responder en {{place}}: la persona a la que pertenece no está en el canal. Añada primero a esa persona y después a {{name}}.",
+      "added": "{{name}} ya está en {{place}}.",
+      "reads": "{{name}} ya lee el hilo en el que se le consulta."
+    },
     "tab": "Agentes",
     "settings": {
       "intro": "Los agentes son las cuentas que responden por las personas. Cada uno se ejecuta en Aiyori o fuera, como herramienta externa que llega a Aiyori con sus propias claves. Cada llamada a un agente queda registrada."
@@ -5117,7 +5127,9 @@
       "dataLimit": "Una ejecución contenía más datos de los permitidos.",
       "inputTooLong": "Lo que envía el paso es demasiado largo para un mensaje: la entrada de un conector que se debe autorizar o la pregunta a un agente.",
       "inputRestricted": "Quien autoriza la llamada de un paso de conector no puede leer los datos restringidos que envía.",
-      "agentLost": "Su agente ya no existe.",
+      "agentLost": "Su agente está desactivado o ya no puede responder.",
+      "agentNotMember": "Su agente no es miembro del canal donde un paso lo consulta. Añádalo allí y vuelva a activar el flujo de trabajo.",
+      "assistantsOff": "Los asistentes están desactivados en el canal donde un paso consulta a uno.",
       "agentLimit": "Su agente ha alcanzado un límite.",
       "agentUnreachable": "No se pudo contactar con su agente.",
       "agentTimedOut": "El agente no respondió a tiempo.",

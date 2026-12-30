@@ -430,12 +430,12 @@ as a mention asks it ([Agents](../explanation/agents.md#a-workflow-s-step)), not
   owner (a workspace workflow's: its account) whether the agent may be asked
   there, member or not: switches, grants, askers, caps, the chain of
   agents. A member that leaves the place while the step waits is missed
-  within 10 minutes. Not allowed, nothing is posted and the run fails as `agentLost`,
+  within 10 minutes. Not allowed, nothing is posted and the run fails as `agentNotMember`,
   which pauses the workflow, as for a hosted agent. A cap fails the step as
   `agentLimit`, an agent that cannot be reached as `agentUnreachable`.
 - **Values stay apart from the instruction**, as for a hosted agent. The
-  instruction goes out as its owner wrote it, references in double braces;
-  what they name follows in one marked block of JSON (`chat/stepask`).
+  instruction goes out with a note in place of each reference: its value is
+  below, or there is none. The values follow in one marked block of JSON (`chat/stepask`).
   JSON keeps a value on its own line and writes `<` as an escape, so no
   value closes or imitates the block, or mentions anyone. The webhook of a
   member gets both read apart too (`ask`). Aiyori can mark material, not
