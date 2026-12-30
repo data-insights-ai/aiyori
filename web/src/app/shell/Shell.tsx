@@ -25,7 +25,7 @@ import type { components } from '../../api/schema.gen';
 import { ShortcutsHelp } from '../../features/chat/actions';
 import { ConversationNav } from '../../features/chat/sidebar';
 import { ForgetDeviceDialog } from '../../features/identity';
-import { NotifyAlerts, NotifyBarItems } from '../../features/notify/inbox';
+import { AppBadge, NotifyAlerts, NotifyBarItems } from '../../features/notify/inbox';
 import { SearchBox } from '../../features/search';
 import { useWorkspace } from '../../features/workspace';
 import { WorkspaceLogo } from '../../features/workspace/settings';
@@ -81,6 +81,9 @@ export function Shell({ me, children }: { me: User; children: ReactNode }) {
             {phone && <PhoneTabs me={me.id} />}
             <PartBoundary>
               <NotifyAlerts me={me.id} />
+            </PartBoundary>
+            <PartBoundary quiet>
+              <AppBadge me={me.id} />
             </PartBoundary>
             <BackgroundParts />
             <ForgetDeviceDialog />

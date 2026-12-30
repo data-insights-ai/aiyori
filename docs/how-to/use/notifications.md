@@ -112,6 +112,21 @@ Push works only when Aiyori is on the Home Screen.
 Until you do, Aiyori shows these steps at the top of the page. **Not
 now** hides them for 14 days, **Do not show again** for good.
 
+## See the number on the app's icon
+
+The [installed app](get-started.md#install-the-app) shows on its icon how
+many things ask for you: conversations with new direct messages, mentions,
+threads with new replies, reminders and the like. Reactions and channels
+that only have new messages do not count, so the number can be lower than
+the bell's, which counts such channels. Signing out takes it away.
+
+- **Allow notifications** for the app, or Safari shows no number. On a Mac
+  you can switch it under **System Settings → Notifications → Aiyori**.
+- **While Aiyori is closed**, a push brings the current number. When you
+  read something on another device, it can stay too high until the next
+  push or until you open the app.
+- **Android** shows a dot at most, and Firefox no number.
+
 ## Choose what alerts you
 
 1. Under **Notify me about**, choose:

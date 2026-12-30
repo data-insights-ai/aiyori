@@ -5,7 +5,7 @@ import { mockAccounts, resetIdentityMock } from '../identity/mocks/identity';
 import { SignedInTopics } from '../../realtime/useTopic';
 import { SettingsPage } from './preferences/SettingsPage';
 import { InboxPage } from './inbox/InboxPage';
-import { NotifyAlerts, NotifyBarItems } from './inbox/ShellParts';
+import { AppBadge, NotifyAlerts, NotifyBarItems } from './inbox/ShellParts';
 import { useActivityCount } from './inbox/inboxItems';
 
 /** What the phone's Activity tab counts. */
@@ -31,6 +31,7 @@ export function inboxFrame() {
       <SignedInTopics me={ada.id} />
       <Outlet />
       <NotifyAlerts me={ada.id} />
+      <AppBadge me={ada.id} />
     </>
   );
 }

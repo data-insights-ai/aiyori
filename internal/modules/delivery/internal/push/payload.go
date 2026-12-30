@@ -5,8 +5,10 @@ package push
 import (
 	"context"
 	"encoding/json/v2"
+	"log/slog"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/delivery"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -16,7 +18,8 @@ import (
 // priority; a line naming the conversation and why, never message text
 // (ADR 0006); the page to open and a tag that folds pushes of one
 // conversation into one alert, the alert's id, and those of alerts read
-// elsewhere, which the browser closes (read, to forget once it was told).
+// elsewhere, which the browser closes (read, to forget once it was told),
+// and the number for the app's icon.
 // It is encrypted for the browser, so the push service reads none of it.
 func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification, id uuid.UUID) (payload []byte, read []uuid.UUID, err error) {
 	c, err := s.Directory.Contact(ctx, p.RecipientID)
@@ -50,11 +53,25 @@ func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification
 		Thread uuid.UUID   `json:"thread,omitzero"`
 		ID     uuid.UUID   `json:"id"`
 		Read   []uuid.UUID `json:"read,omitempty"`
+		Open   *int        `json:"open,omitempty"`
 	}{
 		pushTitle(c.Language, p.Priority, sender, workspace), pushLine(c.Language, n, place, sender.Name), pushPath(p, n.Link),
-		pushTag(p), p.ThreadRootID, id, read,
+		pushTag(p), p.ThreadRootID, id, read, s.open(ctx, p.RecipientID, c.Role),
 	})
 	return payload, read, err
+}
+
+// open is how many items ask for the person (inbox.Inbox.Open), which the
+// browser shows on the installed app's icon while no page of it is open to
+// count; nil, which leaves the icon as it is, when they could not be
+// counted: the push matters more.
+func (s *Service) open(ctx context.Context, userID uuid.UUID, role identity.Role) *int {
+	in, err := s.Notify.Inbox(identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: role}))
+	if err != nil {
+		s.Logger.WarnContext(ctx, "count for the app's icon failed", slog.String("user_id", userID.String()), slog.Any("error", err))
+		return nil
+	}
+	return new(in.Open())
 }
 
 // sender is who sent what a push tells of, as the person sees them, and

@@ -90,7 +90,8 @@ func TestADirectMessagePushesToAClosedTabWithoutItsText(t *testing.T) {
 	if len(pushed) != 1 || pushed[0].Endpoint != endpoint {
 		t.Fatalf("pushed %+v", pushed)
 	}
-	want := fmt.Sprintf(`{"title":"Ben Berger","body":"Direktnachricht","url":"/messages/%s","tag":"%s","id":"%s"}`, r.MessageID, dm, told(t, pushed[0]).ID)
+	want := fmt.Sprintf(`{"title":"Ben Berger","body":"Direktnachricht","url":"/messages/%s","tag":"%s","id":"%s","open":0}`,
+		r.MessageID, dm, told(t, pushed[0]).ID)
 	if pushed[0].Payload != want || strings.Contains(pushed[0].Payload, "secret") {
 		t.Errorf("payload %s\nwant %s", pushed[0].Payload, want)
 	}

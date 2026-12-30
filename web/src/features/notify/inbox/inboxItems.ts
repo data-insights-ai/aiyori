@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
+import { showOpen } from '../../../worker/rules';
 import { type Channel, chatKeys, useMyChannels } from '../../chat';
 import { type FollowedThread, useMyThreads } from '../../chat/threads';
 import {
@@ -183,6 +185,26 @@ export function useMarkDone() {
 /** Whether an item counts toward a badge: everything Activity lists but
  * the reactions to the person's messages, which only show there. */
 export const badged = (item: Item) => item.kind !== 'reaction';
+
+/** Whether an item asks for the person, which the number on the installed
+ * app's icon counts: neither a reaction nor a channel that is only unread.
+ * A push brings the same number (inbox.Inbox.Open). */
+const needsPerson = (item: Item) => badged(item) && item.kind !== 'channel';
+
+/** Keeps the number on the installed app's icon (showOpen) while the app is
+ * open, and takes it away as the person signs out. */
+export function useAppBadge(me: string): void {
+  const inbox = useInbox();
+  const reads = useItemReads();
+  const itemsOf = useInboxItems(me);
+  // Until everything is there, the number of the last push stays.
+  const open =
+    inbox.data && !reads.pending ? itemsOf(inbox.data).filter(needsPerson).length : undefined;
+  useEffect(() => {
+    if (open !== undefined) void showOpen(open);
+  }, [open]);
+  useEffect(() => () => void showOpen(0), []);
+}
 
 /** How many items of Activity a badge counts (badged), from the same list
  * as the page, so the two never differ. */

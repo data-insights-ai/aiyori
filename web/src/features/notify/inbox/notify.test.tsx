@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { dismissToast } from '@data-insights-ai/ui';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 
@@ -433,6 +433,29 @@ test('a mention in a direct conversation alerts once', async () => {
   });
   focus.mockRestore();
   vi.unstubAllGlobals();
+});
+
+test("the app's icon shows how many items ask for the person, and nothing after signing out", async () => {
+  const app = {
+    setAppBadge: vi.fn(() => Promise.resolve()),
+    clearAppBadge: vi.fn(() => Promise.resolve()),
+  };
+  Object.assign(navigator, app);
+  onTestFinished(() => {
+    for (const name of Object.keys(app)) Reflect.deleteProperty(navigator, name);
+  });
+  renderAt('/');
+  // The bell's, but channels that are only unread.
+  const list = await screen.findByRole('list', { name: 'What needs you' });
+  await screen.findByRole('tab', { name: 'All 8' });
+  const unread = within(list).queryAllByRole('link', { name: /^Channel:/ }).length;
+  await waitFor(() => {
+    expect(app.setAppBadge).toHaveBeenLastCalledWith(8 - unread);
+  });
+  expect(unread).toBeGreaterThan(0);
+  expect(app.clearAppBadge).not.toHaveBeenCalled();
+  cleanup();
+  expect(app.clearAppBadge).toHaveBeenCalledOnce();
 });
 
 test('the Activity tab counts what the page lists under All', async () => {

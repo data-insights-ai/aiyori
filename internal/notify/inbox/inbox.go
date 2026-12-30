@@ -75,6 +75,14 @@ func (s *Service) Inbox(ctx context.Context) (Inbox, error) {
 	return in, nil
 }
 
+// Open is the number on the installed app's icon: the items that ask for
+// the person, so neither the reactions nor channels that are only unread,
+// or it would hardly ever go. The web app counts the same while it is open
+// (inboxItems.ts, needsPerson).
+func (in Inbox) Open() int {
+	return len(in.Direct) + len(in.Mentions) + len(in.Threads) + len(in.Notifications)
+}
+
 // sort files the followed threads and the unread notifications, newest
 // first, under their part.
 func (in *Inbox) sort(unread []notify.Notification, followed []notify.Thread) {

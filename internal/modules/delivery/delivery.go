@@ -187,7 +187,7 @@ type Notifications interface {
 	PushHeld(ctx context.Context, n notify.Notification) (notify.Hold, error)
 	Told(ctx context.Context, n notify.Notification) (bool, error)
 	SettingsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]notify.Settings, error)
-	// Inbox is the caller's inbox, which a digest lists.
+	// Inbox is the caller's inbox, which a digest lists and a push counts.
 	Inbox(ctx context.Context) (inbox.Inbox, error)
 }
 
