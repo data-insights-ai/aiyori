@@ -2,7 +2,7 @@
 // Assistants in the app: their records on the Agents pages, the pages of
 // Settings → AI and Administration → AI, a conversation's AI settings on
 // its Agents tab, the mark on an answer an event rule
-// started, translating a message, draft help in the composer, and their
+// started, translating a message, writing with one's agent, and their
 // events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
@@ -15,6 +15,7 @@ const assistantAgent = () => import('./setup/AssistantAgent');
 const billingPage = () => import('./billing/BillingPage');
 const billingLimits = () => import('./billing');
 const rulesPage = () => import('./agentrules');
+const writingHelp = () => import('./drafthelp/EditHelp');
 const answerParts = () => import('./answerParts');
 
 /** Settings → AI: the caller's rules for agents and their AI providers,
@@ -127,7 +128,9 @@ export const assistant = {
       place: 'text',
       Part: lazyRouteComponent(() => import('./translation'), 'TranslateItems'),
     },
+    { place: 'edit', Part: lazyRouteComponent(writingHelp, 'EditWithAgentItem') },
   ],
+  writingHelp: [lazyRouteComponent(writingHelp, 'EditHelp')],
   // The proposals of skills and the tool calls that wait for the person,
   // in Waiting for you.
   proposals: [

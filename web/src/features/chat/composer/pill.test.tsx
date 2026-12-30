@@ -79,7 +79,7 @@ test('the pill holds "+", the text, the picker and the action; "+" only adds thi
     'Document…',
     'Send later…',
     'Priority…',
-    'Revise with agent…',
+    'Write with agent…',
   ]);
 });
 
@@ -217,14 +217,14 @@ test('at a desk a right-click on Send opens Send later, which schedules the file
   expect(scheduled.find((m) => m.markdown === 'Report')?.attachmentIds).toHaveLength(1);
 });
 
-test('draft help revises the draft from the sheet', async () => {
+test('the help to write opens from the sheet, and its suggestion goes into the text', async () => {
   setMockAnswerPace(0, 2);
   renderChat(`/channels/${general}`, chatPages, WithTopics);
   const field = await composer();
   await userEvent.type(field, 'i do teh release');
-  await userEvent.click((await openSheet()).getByRole('button', { name: 'Revise with agent…' }));
-  await userEvent.click(await screen.findByRole('menuitem', { name: 'Improve', hidden: true }));
-  await expectClosed(field);
+  await userEvent.click((await openSheet()).getByRole('button', { name: 'Write with agent…' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Improve' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Use it' }));
   await waitFor(() => {
     expect(fieldText(field)).toBe('I do the release');
   });

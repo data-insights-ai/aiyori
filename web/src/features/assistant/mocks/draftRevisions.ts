@@ -18,8 +18,10 @@ function revised(draft: string, preset?: string, language?: string, instruction?
         .join('\n');
     case 'translate':
       return `[${language ?? ''}] ${draft}`;
+    case 'reply':
+      return 'I can take that over.';
     case undefined:
-      return `${draft} (${instruction ?? ''})`;
+      return `${draft} (${instruction ?? ''})`.trim();
     default:
       return `${draft.charAt(0).toUpperCase()}${draft.slice(1).replace(/\bteh\b/g, 'the')}`;
   }
@@ -40,7 +42,10 @@ export const draftRevisionHandlers = [
     if (channel.agentMode === 'off')
       return response(200).json({ agentId: assistant.id, problem: 'off' });
     const calendar = body.context?.includes('calendar') ?? false;
-    if (body.draft.trim() === '' && !calendar)
+    const converses =
+      body.preset === 'reply' ||
+      (body.instruction !== undefined && body.context?.includes('conversation') === true);
+    if (body.draft.trim() === '' && !calendar && !converses)
       return response('default').json(problem(422), { status: 422 });
     // Asked about the calendar, the mock answers from its fixed busy hours
     // (meetings' mock calendar), after the draft when there is one.

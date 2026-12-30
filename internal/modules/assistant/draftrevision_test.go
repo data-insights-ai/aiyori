@@ -118,6 +118,55 @@ func TestARevisionReadsTheThreadWhenAskedAndKeepsTheDraftsMentions(t *testing.T)
 	}
 }
 
+// A reply is written from the conversation without a draft: the model
+// knows which messages are the writer's and who the others are, and what
+// it writes names people, never by the ref it read them by.
+func TestAReplyIsWrittenFromTheConversation(t *testing.T) {
+	a := newCommands(t)
+	a.markDefault(a.admin, a.helper.ID, true)
+	bob, bobID := a.bob()
+	root := a.post(bob, a.general, "Who does the release?")
+	ref := runs.RefOf(a.general, bobID)
+	a.writer.Pieces = []string{"<@" + ref + ">, I do it. ", "See " + ref + "."}
+	got, err := a.revise(a.ada, assistant.DraftRevisionRequest{ChannelID: a.general, ThreadRootID: root.ID, Ask: assistant.DraftAsk{Preset: assistant.DraftReply}})
+	if err != nil || got.AnswerID == (uuid.UUID{}) {
+		t.Fatalf("%+v, %v", got, err)
+	}
+	prompt := promptOf(a.writer.Calls()[0])
+	for _, want := range []string{"Who does the release?", `"person":"` + runs.RefOf(a.general, a.adaID) + `"`, `"people":[`, "reply to the conversation"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("the prompt lacks %q: %s", want, prompt)
+		}
+	}
+	answer, err := a.revision(a.ada, got)
+	if err != nil || strings.Contains(answer.Markdown, ref) || strings.Contains(answer.Markdown, "<@") || !strings.Contains(answer.Markdown, "I do it.") {
+		t.Errorf("reply %q, %v", answer.Markdown, err)
+	}
+}
+
+// A suggestion is revised again as the next draft: a mention the first
+// revision made plain text stays plain text, though the model writes it anew.
+func TestASuggestionRevisedAgainMentionsNobodyNew(t *testing.T) {
+	a := newCommands(t)
+	a.markDefault(a.admin, a.helper.ID, true)
+	a.writer.Pieces = []string{"<@channel> done"}
+	got, err := a.revise(a.ada, improve(a.general, "done"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := a.revision(a.ada, got)
+	if err != nil || first.Markdown != `\<@channel> done` {
+		t.Fatalf("first %q, %v", first.Markdown, err)
+	}
+	if got, err = a.revise(a.ada, improve(a.general, first.Markdown)); err != nil {
+		t.Fatal(err)
+	}
+	second, err := a.revision(a.ada, got)
+	if err != nil || second.Markdown != first.Markdown {
+		t.Errorf("second %q, %v", second.Markdown, err)
+	}
+}
+
 // An encrypted conversation is refused before anything is kept or
 // called, and so is a channel the writer cannot read, a malformed ask,
 // someone else's assistant, and in a channel whose assistant mode is off;
@@ -140,6 +189,7 @@ func TestRevisionRefusals(t *testing.T) {
 	mine := a.create(a.ada, assistant.OwnerMe, "Mine")
 	for name, ask := range map[string]assistant.DraftAsk{
 		"empty":                {Text: "  ", Preset: assistant.DraftImprove},
+		"nothing to improve":   {Preset: assistant.DraftImprove, Context: []assistant.DraftContext{assistant.DraftConversation}},
 		"no task":              {Text: "hi"},
 		"unknown preset":       {Text: "hi", Preset: "louder"},
 		"no language":          {Text: "hi", Preset: assistant.DraftTranslate},

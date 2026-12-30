@@ -3,6 +3,7 @@
 export {
   composerPlace,
   dropQuote,
+  editHelpKey,
   replyRequested,
   requestEdit,
   returnQuote,

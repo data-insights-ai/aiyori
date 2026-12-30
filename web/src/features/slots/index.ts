@@ -36,6 +36,7 @@ import type {
   Part,
   Sealing,
   Section,
+  WritingHelpPart,
 } from './parts';
 
 export type * from './composer';
@@ -110,6 +111,8 @@ export interface FeatureManifest {
   answerParts?: readonly AnswerPart[];
   /** Items of a message's "…" menu. */
   messageMenu?: readonly MessageMenuPart[];
+  /** Help with the text while a message is edited. */
+  writingHelp?: readonly WritingHelpPart[];
   /** A mark after a conversation's name. */
   channelHeader?: readonly ChannelHeaderPart[];
   /** Notices above a conversation's messages, after chat's own. */

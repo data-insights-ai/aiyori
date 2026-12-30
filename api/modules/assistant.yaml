@@ -1137,7 +1137,9 @@ paths:
         The caller's assistant rewrites a draft of a message for the channel,
         or a thread of it, as a preset or the caller's own instruction says:
         improve it, fix spelling and grammar, make it shorter, more formal or
-        friendlier, format it as Markdown, translate it, or anything else.
+        friendlier, format it as Markdown, translate it, or anything else, or
+        writes it from the conversation where there is none yet (`reply`, or
+        an instruction with `context: [conversation]`).
         The revision streams as a command answer (getCommandAnswer) that only
         the caller reads; nothing is posted, and the caller puts it into
         their message field and sends it themselves. The draft is kept only
@@ -3577,14 +3579,15 @@ components:
         draft:
           type: string
           maxLength: 40000
-          description: The draft as the message field holds it, Markdown with mentions as their tokens, which the revision keeps; empty only with the context calendar.
+          description: The draft as the message field holds it, Markdown with mentions as their tokens, which the revision keeps; empty only with the context calendar, with the preset `reply`, or with an instruction and the context conversation.
         preset:
           type: string
-          enum: [improve, fixSpelling, shorter, formal, friendly, markdown, translate]
+          enum: [improve, fixSpelling, shorter, formal, friendly, markdown, translate, reply]
           description: >-
             What to do with the draft: improve it, fix spelling and grammar
             alone, make it shorter, more formal or friendlier, format it as
-            Markdown, or translate it into `language`. Without it,
+            Markdown, translate it into `language`, or write the caller's
+            reply to the conversation, which `reply` always reads. Without it,
             `instruction` says what to do; with it, `instruction` adds to it.
         language:
           type: string

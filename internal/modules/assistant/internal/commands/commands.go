@@ -254,7 +254,7 @@ type prepared struct {
 	// mean (runs.Roster.Mentions).
 	people runs.Roster
 	// show is the text as its caller gets it, when not people's mentions
-	// (shown): a revision keeps its draft's.
+	// (shown): a revision keeps its draft's (revised).
 	show func(string) string
 	// asking is the command's arguments, the caller's own words in it.
 	asking string
@@ -318,7 +318,7 @@ func (c *commandBase) prepare(ctx context.Context, who identity.User, sc scope, 
 		out.read = append(out.read, memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: m.ID.String()}})
 	}
 	if sc.command == assistant.DraftCommand {
-		out.show = keptMentions(sc.draft.Text)
+		out.show = revised(sc.draft.Text, people)
 	}
 	return out, ""
 }

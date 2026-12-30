@@ -66,7 +66,7 @@ from the Google accounts that person connected under **Settings →
 Connectors** and only what they allowed there. There is nothing to
 turn on per assistant; to turn Google off for everyone, open Google under
 **Administration → AI → Connectors**. It reads them
-in direct messages, mentions and draft help alike. In a channel, the
+in direct messages, mentions and help with writing alike. In a channel, the
 person who asked confirms each read of their calendar, Drive or mail
 before the assistant goes on, and the answer names what it read.
 

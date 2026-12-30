@@ -81,18 +81,31 @@ action item in effect goes to its owner's **Activity** and reminds them.
 Open the message's actions and choose **Translate**, or **Translate
 thread**. Only you see the translation, beside the original.
 
-## Improve a draft
+## Write with your agent
 
-Write a message, then choose the sparkle icon in the message field's
-row. Pick what your assistant should do: **Improve**, **Fix spelling
-and grammar**, **Make it shorter**, **More formal**, **More friendly**,
-**Format nicely as Markdown**, translate it, or write **Your own
-instruction**. With several assistants, choose which one.
+In the message field, choose **+**, then **Write with agent…**. Say in
+your own words what your agent should do, such as "answer Rene's
+question, friendly and short", or press what people often ask:
+**Improve**, **Fix spelling and grammar**, **Make it shorter**, **More
+formal**, **More friendly**, **Format nicely as Markdown** or
+**Translate to**. With an empty field, **Suggest a reply** answers the
+conversation. With several agents, choose which one writes.
 
-The revision replaces your draft. Nothing is sent and only you see it;
-**Undo** brings your own text back. In an end-to-end encrypted
-conversation there is no draft help, since the draft would leave your
-device unencrypted.
+The suggestion shows under your text, and only you see it. Ask again
+until it fits: "shorter", "leave out the date". Each request changes the
+last suggestion. Your own text changes only when you choose **Use it**,
+and nothing is sent until you send it; **Undo** brings your text back.
+Where only you know something, the agent leaves a gap in square brackets
+for you to fill in.
+
+To change a message you already sent, choose **Edit with agent…** in its
+menu, or **Write with agent…** while you edit it. The message changes
+once you choose **Save**. You can do this only with your own messages.
+
+Your own words and **Suggest a reply** let the agent read the newest
+messages of the channel or thread you write in; the other requests send
+it your text alone. In an end-to-end encrypted conversation there is no
+such help, since your text would leave your device unencrypted.
 
 ## Ask about your calendar, Drive and mail
 
@@ -100,15 +113,15 @@ An assistant uses your calendar, Google Drive, documents and mail only from the
 Google accounts you connected under **Settings → Connectors**, only what
 you allowed there for each account, and only what you can open yourself,
 in your name. It then answers about them wherever you
-ask it: in a direct message, by mention in a channel, or in draft help.
+ask it: in a direct message, by mention in a channel, or as it writes with you.
 Another person who asks it gets their own data, never yours.
 
 - **Calendar**: once you added a Google account with **When you are free
   and busy**, ask "Do I have time Tuesday afternoon?" or "Propose three
   slots next week". It reads when you are busy, and your events' titles
   and attendees while **Your events' titles, places and attendees** is on
-  there; turn it off at any time. In draft help, **Ask your calendar…** works even before you
-  write anything; the answer goes into your message field.
+  there; turn it off at any time. While you write with your agent, press
+  **Use my calendar** to let it read your calendar for what you ask.
 - **Google Drive**: once you or your organization added it, ask "What
   does the ACME offer say about support?". It searches and reads your
   files. To link a file yourself, choose **Google Drive** in the message

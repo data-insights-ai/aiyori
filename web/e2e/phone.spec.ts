@@ -92,7 +92,7 @@ test('on a phone the composer is one pill: "+", the text, the picker and the act
 
   await more.tap();
   const sheet = page.getByRole('dialog', { name: 'Add', exact: true });
-  for (const name of ['Attach files', 'Send later…', 'Priority…', 'Revise with agent…'])
+  for (const name of ['Attach files', 'Send later…', 'Priority…', 'Write with agent…'])
     await expect(sheet.getByRole('button', { name })).toBeVisible();
   await expectAccessible(page);
   await sheet.getByRole('button', { name: 'Priority…' }).tap();

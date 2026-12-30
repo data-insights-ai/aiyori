@@ -1,18 +1,77 @@
 /* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
-/* Draft help's line under the composer: what the assistant does with the
-   draft, and stopping or undoing it. */
-.draft-help-status {
+/* Writing with one's agent, under the text it is about. */
+.writing-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--di-gap-8);
+  margin-block-start: var(--di-space-8);
+  padding: var(--di-space-12);
+  border: 1px solid var(--di-border);
+  border-radius: var(--di-radius-surface);
+}
+
+.writing-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--di-gap-8);
+}
+
+/* A long suggestion scrolls, so the buttons under it stay in reach. */
+.writing-help-text {
+  max-block-size: 40dvh;
+  overflow-y: auto;
+  padding-inline-start: var(--di-space-12);
+  border-inline-start: 2px solid var(--di-border-strong);
+}
+
+.writing-help-actions,
+.writing-help-quick {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--di-space-8);
-  margin: var(--di-space-4) 0 0;
+  gap: var(--di-gap-8);
+}
+
+.writing-help-status,
+.writing-help-used {
+  margin: 0;
   color: var(--di-text-muted);
   font-size: var(--di-font-size-200);
 }
 
-/* Draft help where it does nothing (an empty draft, an encrypted
-   conversation): muted, still pressable, to say why. */
+.writing-help-status:empty {
+  position: absolute;
+}
+
+.writing-help-used {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--di-gap-8);
+  margin-block-start: var(--di-space-4);
+}
+
+/* Where agents are off: muted, still pressable, to say why. */
 .draft-help-off {
   color: var(--di-text-muted);
+}
+
+/* On a phone the keyboard leaves half the screen: what people often ask
+   is one row to swipe, and the suggestion takes less. */
+@media (max-width: 720px) {
+  .writing-help-text {
+    max-block-size: 20dvh;
+  }
+
+  .writing-help-quick {
+    flex-wrap: nowrap;
+    /* Room for the buttons' whole touch area, which scrolling would cut. */
+    margin-block-end: calc(-1 * var(--di-space-8));
+    padding-block: var(--di-space-8);
+    overflow-x: auto;
+  }
+
+  .writing-help-quick > * {
+    flex: none;
+  }
 }

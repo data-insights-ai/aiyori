@@ -25,6 +25,9 @@ const (
 	DraftFriendly    DraftPreset = "friendly"
 	DraftMarkdown    DraftPreset = "markdown"
 	DraftTranslate   DraftPreset = "translate"
+	// DraftReply writes the person's reply to the conversation, which it
+	// always reads (DraftConversation), from the draft or none.
+	DraftReply DraftPreset = "reply"
 )
 
 // DraftContext is what a revision reads besides the draft. Each names
@@ -33,7 +36,8 @@ const (
 type DraftContext string
 
 // DraftConversation: the newest messages of the thread or channel, as
-// the caller reads them.
+// the caller reads them. With it an instruction or DraftReply may start
+// from an empty draft: "answer Rene's question" writes the message.
 const DraftConversation DraftContext = "conversation"
 
 // DraftCalendar: the caller's calendars through their own connection, by

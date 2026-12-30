@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next';
 
 import type { Message } from '..';
 import { type MessageMenuPart, slot } from '../../slots';
+import { editHelpKey } from './messageActionQueries';
 import type { Command, Shortcut } from './shortcuts';
+import { writeKept } from '../../../ui/keptState';
 import { PartBoundary } from '../../../ui/PartBoundary';
 
 /** A shortcut as `aria-keyshortcuts` spells it, and as the reader's
@@ -99,6 +101,13 @@ export function MoreItems({
     </MenuItem>
   );
   const group = (g: number) => commands.filter((c) => c.group === g).map(item);
+  const edit = commands.find((c) => c.id === 'edit');
+  const editWithHelp =
+    edit &&
+    (() => {
+      writeKept(editHelpKey(message.id), true);
+      edit.run();
+    });
   const parts = (place: MessageMenuPart['place']) =>
     slot('messageMenu')
       .filter((part) => part.place === place)
@@ -110,16 +119,22 @@ export function MoreItems({
             </PartBoundary>
           </MenuSubmenu>
         ) : (
-          <PartBoundary key={i}>
-            <part.Part message={message} close={close} dialog={dialog} />
+          <PartBoundary key={`${place ?? ''}${String(i)}`}>
+            <part.Part
+              message={message}
+              close={close}
+              dialog={dialog}
+              editWithHelp={editWithHelp}
+            />
           </PartBoundary>
         ),
       );
+  const rest = commands.filter((c) => c.group === 4 && c !== edit).map(item);
   const shown = [
     group(0),
     [...group(1), ...parts(undefined), ...group(2)],
     [...group(3), ...parts('text')],
-    group(4),
+    [...(edit ? [item(edit), ...parts('edit')] : []), ...rest],
   ].filter((g) => g.some(Boolean));
   return shown.map((g, i) => (
     <MenuGroupless key={i} divider={i > 0}>
