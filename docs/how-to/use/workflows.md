@@ -52,6 +52,30 @@ What a workflow posts comes from its own account, named
 first time the workflow posts there, and leaves when the workflow is
 deleted.
 
+## Export and import a workflow
+
+Open the workflow and choose **Export**. Everyone who reads the workflow
+can. The file is JSON and holds its name, its trigger and its steps, for
+example to keep a copy or to show somebody how it works. It
+holds neither the workflow's signing secret nor its runs. The texts and
+the URLs in its steps are in it, and a URL may carry a key, so read it
+before you pass it on.
+
+To import a file:
+
+1. Choose **New workflow** where the workflow should be.
+2. Choose **Import a file** and pick it. It replaces the draft; nothing
+   is created yet.
+3. Fix the fields marked **Has problems**. Channels, people and agents are
+   named by their id, so in another workspace choose them again.
+4. Check each URL and connector its steps call: saving in the browser
+   confirms these calls.
+5. Choose **Save version**. The workflow acts for you.
+
+Scripts and agents do the same with the API: `getWorkflow` gives the
+`name` and the `definition`, and `createWorkflow` takes them together with
+the `scope` and its `channelId` or `labelId`.
+
 ## Let an assistant propose one
 
 Ask an assistant for something that should happen on its own: "every

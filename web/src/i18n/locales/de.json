@@ -4979,6 +4979,15 @@
     }
   },
   "workflows": {
+    "file": {
+      "export": "Exportieren",
+      "import": "Datei importieren",
+      "importHint": "Ersetzt diesen Entwurf durch einen exportierten Workflow. Angelegt wird erst beim Speichern.",
+      "imported": "Die Datei steht im Entwurf. Prüfen Sie ihn und speichern Sie dann.",
+      "unreadable": "Das ist nicht die Datei eines Workflows.",
+      "tooLarge": "Die Datei ist zu groß für einen Workflow.",
+      "confirmsCalls": "Mit dem Speichern bestätigen Sie auch die Aufrufe anderer Systeme in seinen Schritten; prüfen Sie deshalb, wohin jeder geht."
+    },
     "limits": {
       "title": "Grenzen für Workflows",
       "hint": "Die Workflows des Kanals bleiben in diesen Grenzen. Jede liegt innerhalb des Werts des Arbeitsbereichs; lassen Sie ein Feld leer, um dem Arbeitsbereich zu folgen.",

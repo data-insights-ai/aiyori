@@ -1,0 +1,4 @@
+/* What reading a file came to; nothing said takes no room. */
+.workflow-file-said > p {
+  margin-block: var(--di-gap-8) 0;
+}

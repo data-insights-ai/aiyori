@@ -11,15 +11,7 @@ import { ForeignInput } from '../../notify';
 import { usePersonLookup } from '../../people/directory';
 import { useListTime } from '../../people/preferences';
 import { recordLink } from '../builderLink';
-import {
-  MarkedValue,
-  StepFacts,
-  type WorkflowNode,
-  at,
-  stepsOf,
-  useEditing,
-  useStoredWorkflow,
-} from '../editor';
+import { MarkedValue, StepFacts, makesCalls, useEditing, useStoredWorkflow } from '../editor';
 import type { Workflow } from '../queries';
 import { useDeleteWorkflow, useSetEnabled } from '../record';
 import type { Draft } from './draftState';
@@ -62,11 +54,7 @@ export function ProposedDraft({ draft }: { draft: Draft }) {
 function Confirming() {
   const { t } = useTranslation();
   const { definition, kinds } = useEditing();
-  const calls = stepsOf(definition, kinds).some((path) => {
-    const { kind } = at(definition, path) as WorkflowNode;
-    return kind === 'call' || kind === 'connector';
-  });
-  return calls && <p>{t('workflows.draft.confirmsCalls')}</p>;
+  return makesCalls(definition, kinds) && <p>{t('workflows.draft.confirmsCalls')}</p>;
 }
 
 /** Who proposed it, when, and that it runs nothing yet. */

@@ -194,6 +194,34 @@ test('a manager creates a workflow in the builder, and the list shows it', async
   ).toBeInTheDocument();
 });
 
+test('an exported workflow is imported into the draft of a new one, and saved', async () => {
+  const files: Blob[] = [];
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+    files.push(b as Blob);
+    return 'blob:x';
+  });
+  const dialog = await openWorkflow(/Ask for help/);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+  const text = (await files[0]?.text()) ?? '';
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  const tab = await screen.findByRole('region', { name: 'Workflows' });
+  await userEvent.click(within(tab).getByRole('button', { name: 'New workflow' }));
+  const input = await screen.findByLabelText('Import a file', { selector: 'input' });
+  await userEvent.upload(input, new File(['nothing'], 'x.json', { type: 'application/json' }));
+  expect(await screen.findByText('This is not the file of a workflow.')).toBeInTheDocument();
+  const copy = text.replace('Ask for help', 'Ask again').replace('"help"', '"again"');
+  await userEvent.upload(input, new File([copy], 'x.json', { type: 'application/json' }));
+  expect(await screen.findByText(/The file is in the draft/)).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Ask again');
+  expect(state.workflows.some((w) => w.name === 'Ask again')).toBe(false);
+  await userEvent.click(screen.getByRole('button', { name: 'Save version' }));
+  await screen.findByRole('heading', { name: 'Ask again', level: 1 });
+  const [saved, original] = ['Ask again', 'Ask for help'].map((n) =>
+    state.workflows.find((w) => w.name === n),
+  );
+  expect(saved?.definition.steps).toEqual(original?.definition.steps);
+});
+
 test('Edit opens the builder of the workflow, a page of its own', async () => {
   const dialog = await openWorkflow(/Daily standup/);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));

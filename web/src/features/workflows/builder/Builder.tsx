@@ -15,6 +15,7 @@ import {
   useKindLabel,
   useSaveWorkflow,
 } from '../editor';
+import { ImportFile } from '../file';
 import type { Workflow } from '../queries';
 import { type Draft, useDraft } from './draftState';
 import { BuilderGraph } from './Graph';
@@ -87,6 +88,7 @@ export function Builder({
         <EditingContext value={draft.editing}>
           {readOnly && <p>{t('workflows.builder.readOnly')}</p>}
           <ProposedDraft draft={draft} />
+          {workflow === undefined && <ImportFile imported={draft.files > 0} onRead={draft.fill} />}
           <NameFields
             draft={draft}
             nameTaken={nameTaken}
@@ -102,7 +104,8 @@ export function Builder({
               save.reset();
             }}
           />
-          <Layout />
+          {/* What the forms and the selection hold is of the draft before the file. */}
+          <Layout key={draft.files} />
           {draft.base?.proposal && <DiscardDraft workflow={draft.base} />}
           <p role="status" className="visually-hidden">
             {[draft.said, saved].filter(Boolean).join(' ')}

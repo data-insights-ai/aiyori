@@ -11,6 +11,7 @@ import {
   useValidation,
 } from '../editor';
 import { type Workflow, type WorkflowKind, useWorkflowKinds } from '../queries';
+import type { WorkflowFile } from '../file';
 
 // A workflow's draft in the builder: changes stay a draft until "Save
 // version" (docs/explanation/workflows.md, "Authoring"). It is kept beyond the page, which
@@ -24,6 +25,8 @@ interface Kept {
   name: string;
   edited: Definition | undefined;
   labelId: string;
+  /** How many files were read into it: each starts its forms anew. */
+  files?: number;
 }
 
 /** A draft as it starts: from the version read, or empty. */
@@ -148,6 +151,11 @@ export function useDraft(
     setName: (next: string) => {
       keep({ ...held, name: next });
     },
+    /** Starts the draft of a new workflow from a file. */
+    fill: (file: WorkflowFile) => {
+      keep({ ...held, name: file.name, edited: file.definition, files: (held.files ?? 0) + 1 });
+    },
+    files: held.files ?? 0,
     labelId,
     setLabel: (next: string) => {
       keep({ ...held, labelId: next });
