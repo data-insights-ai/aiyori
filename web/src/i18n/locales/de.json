@@ -887,6 +887,12 @@
         "create_reminder": "Eine Erinnerung gesetzt",
         "schedule_followup": "Eine Nachverfolgung gesetzt",
         "schedule_task": "Einen Workflow nach Zeitplan eingerichtet",
+        "list_documents": "Die Dokumente aufgelistet",
+        "read_document": "Ein Dokument gelesen",
+        "create_document": "Ein Dokument erstellt",
+        "create_document_in_channel": "Ein Dokument in einem Kanal erstellt",
+        "open_channel_document": "Das Kanaldokument geöffnet",
+        "edit_document": "Ein Dokument bearbeitet",
         "other": "{{tool}} benutzt"
       }
     },

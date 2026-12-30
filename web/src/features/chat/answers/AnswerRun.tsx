@@ -33,6 +33,12 @@ const toolsWithWords = new Set([
   'create_reminder',
   'schedule_followup',
   'schedule_task',
+  'list_documents',
+  'read_document',
+  'create_document',
+  'create_document_in_channel',
+  'open_channel_document',
+  'edit_document',
 ]);
 
 /** What a step says: the assistant's own words, or the tool it used. */

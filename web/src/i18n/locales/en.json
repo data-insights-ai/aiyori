@@ -887,6 +887,12 @@
         "create_reminder": "Set a reminder",
         "schedule_followup": "Set a follow-up",
         "schedule_task": "Set up a workflow on a schedule",
+        "list_documents": "Listed the documents",
+        "read_document": "Read a document",
+        "create_document": "Created a document",
+        "create_document_in_channel": "Created a document in a channel",
+        "open_channel_document": "Opened the channel document",
+        "edit_document": "Edited a document",
         "other": "Used {{tool}}"
       }
     },

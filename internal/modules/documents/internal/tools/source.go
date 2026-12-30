@@ -37,19 +37,19 @@ type Source struct {
 var _ module.AssistantTools = Source{}
 
 // as is ctx of the run's assistant, which reaches the run's conversation
-// alone.
-func (s Source) as(ctx context.Context, at module.AssistantToolContext) (context.Context, error) {
+// and those of more alone.
+func (s Source) as(ctx context.Context, at module.AssistantToolContext, more ...uuid.UUID) (context.Context, error) {
 	p, err := s.Accounts.PrincipalOf(ctx, at.AssistantID, uuid.UUID{})
 	if err != nil {
 		return nil, err
 	}
-	p.Channels = []uuid.UUID{at.ChannelID}
+	p.Channels = append(more, at.ChannelID)
 	return identity.WithPrincipal(ctx, p), nil
 }
 
 // Tools implements module.AssistantTools: every tool where the assistant
 // reads the conversation's documents, none anywhere else, as in an
-// end-to-end encrypted one.
+// end-to-end encrypted one; CreateIn only where a person asks alone.
 func (s Source) Tools(ctx context.Context, at module.AssistantToolContext) (module.ToolOffer, error) {
 	if at.ChannelID == (uuid.UUID{}) {
 		return module.ToolOffer{}, nil
@@ -64,15 +64,22 @@ func (s Source) Tools(ctx context.Context, at module.AssistantToolContext) (modu
 	case err != nil:
 		return module.Failed(group, err)
 	}
-	return module.ToolOffer{Tools: []module.AssistantTool{Specs[List], Specs[Read], Specs[Create], Specs[Edit]}, Groups: []module.ToolGroup{words}}, nil
+	offer := module.ToolOffer{
+		Tools:  []module.AssistantTool{Specs[List], Specs[Read], Specs[Create], Specs[Edit], Specs[Open]},
+		Groups: []module.ToolGroup{words},
+	}
+	if asksAlone(at) {
+		offer.Tools, offer.Groups = append(offer.Tools, createIn), append(offer.Groups, elsewhereWords)
+	}
+	return offer, nil
 }
 
 // Call implements module.AssistantTools.
 func (s Source) Call(ctx context.Context, at module.AssistantToolContext, name string, input jsontext.Value) (module.ToolResult, error) {
 	call, ok := map[string]func(context.Context, module.AssistantToolContext, jsontext.Value) (any, error){
-		List: s.list, Read: s.read, Create: s.create, Edit: s.edit,
+		List: s.list, Read: s.read, Create: s.create, Edit: s.edit, Open: s.open, CreateIn: s.createIn,
 	}[name]
-	if !ok {
+	if !ok || name == CreateIn && !asksAlone(at) {
 		return module.ToolResult{}, module.ErrUnknownTool
 	}
 	as, err := s.as(ctx, at)
@@ -147,6 +154,8 @@ type listedDocument struct {
 	ID        uuid.UUID `json:"documentId"`
 	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updatedAt"`
+	// ChannelDocument is the one the channel shows first.
+	ChannelDocument bool `json:"channelDocument,omitzero"`
 }
 
 func (s Source) list(ctx context.Context, at module.AssistantToolContext, input jsontext.Value) (any, error) {
@@ -162,7 +171,7 @@ func (s Source) list(ctx context.Context, at module.AssistantToolContext, input 
 		More      bool             `json:"more,omitzero"`
 	}{Documents: make([]listedDocument, len(page.Items)), More: page.Next != uuid.UUID{}}
 	for i, d := range page.Items {
-		out.Documents[i] = listedDocument{ID: d.ID, Title: d.Title, UpdatedAt: d.UpdatedAt}
+		out.Documents[i] = listedDocument{ID: d.ID, Title: d.Title, UpdatedAt: d.UpdatedAt, ChannelDocument: d.ChannelDocument}
 	}
 	return out, nil
 }
@@ -277,6 +286,18 @@ func (s Source) create(ctx context.Context, at module.AssistantToolContext, inpu
 		return nil, err
 	}
 	return outcomeOf(d.ID, wrote), nil
+}
+
+// open is the channel's document, created when there is none.
+func (s Source) open(ctx context.Context, at module.AssistantToolContext, input jsontext.Value) (any, error) {
+	if _, err := decoded[struct{}](input); err != nil {
+		return nil, err
+	}
+	d, err := s.Service.OpenChannelDocumentIn(ctx, at.ChannelID, run(at))
+	if err != nil {
+		return nil, err
+	}
+	return listedDocument{ID: d.ID, Title: d.Title, UpdatedAt: d.UpdatedAt, ChannelDocument: true}, nil
 }
 
 func (s Source) edit(ctx context.Context, at module.AssistantToolContext, input jsontext.Value) (any, error) {

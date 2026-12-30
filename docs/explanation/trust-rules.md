@@ -111,7 +111,8 @@ Each failure asks the person; none refuses.
 
 ## Writes inside the conversation
 
-`propose_entries`, `create_document` and `edit_document` change only
+`propose_entries`, `create_document`, `open_channel_document` and
+`edit_document` change only
 the conversation's own record and documents, marked with their `by`,
 shown in its history and undone in one action ([Record, documents and polls](../explanation/documents-and-polls.md)). They are not
 writing tools in the sense above: they ask nobody, follow the channel's

@@ -887,6 +887,12 @@
         "create_reminder": "Creó un recordatorio",
         "schedule_followup": "Programó un seguimiento",
         "schedule_task": "Configuró un flujo de trabajo programado",
+        "list_documents": "Listó los documentos",
+        "read_document": "Leyó un documento",
+        "create_document": "Creó un documento",
+        "create_document_in_channel": "Creó un documento en un canal",
+        "open_channel_document": "Abrió el documento del canal",
+        "edit_document": "Editó un documento",
         "other": "Usó {{tool}}"
       }
     },
