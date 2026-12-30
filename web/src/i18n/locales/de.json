@@ -2257,6 +2257,16 @@
     }
   },
   "invocations": {
+    "there": {
+      "notMember": "{{name}} ist nicht in {{place}} und kann dort nicht antworten: Der Workflow pausiert, sobald er fragt.",
+      "assistantsOff": "In {{place}} sind Assistenten ausgeschaltet: Der Workflow pausiert, sobald er {{name}} fragt.",
+      "readsQuestion": "{{name}} ist nicht in {{place}}. Er erhält nur die Frage, nicht die Nachrichten davor im Thread. Wenn Sie ihn den Thread lesen lassen, gehen diese Nachrichten an seinen Betreiber außerhalb von Aiyori.",
+      "letRead": "{{name}} den Thread lesen lassen",
+      "add": "{{name}} zu {{place}} hinzufügen",
+      "ownerNotMember": "{{name}} kann in {{place}} nicht antworten: Die Person, der der Agent gehört, ist nicht im Kanal. Fügen Sie zuerst diese Person hinzu, dann {{name}}.",
+      "added": "{{name}} ist jetzt in {{place}}.",
+      "reads": "{{name}} liest jetzt den Thread, in dem er gefragt wird."
+    },
     "tab": "Agenten",
     "settings": {
       "intro": "Agenten sind die Konten, die für Menschen antworten. Jeder läuft in Aiyori oder extern, als externes Werkzeug, das Aiyori mit eigenen Schlüsseln erreicht. Jeder Aufruf eines Agenten wird protokolliert."
@@ -5117,7 +5127,9 @@
       "dataLimit": "Ein Lauf enthielt mehr Daten als erlaubt.",
       "inputTooLong": "Was der Schritt sendet, ist zu lang für eine Nachricht: die Eingabe eines Konnektors zur Freigabe oder die Frage an einen Agenten.",
       "inputRestricted": "Wer den Aufruf eines Konnektor-Schritts erlaubt, darf die eingeschränkten Daten nicht lesen, die er sendet.",
-      "agentLost": "Seinen Agenten gibt es nicht mehr.",
+      "agentLost": "Sein Agent ist deaktiviert oder darf nicht mehr antworten.",
+      "agentNotMember": "Sein Agent ist kein Mitglied des Kanals, in dem ein Schritt ihn fragt. Fügen Sie ihn dort hinzu und schalten Sie den Workflow dann wieder ein.",
+      "assistantsOff": "In dem Kanal, in dem ein Schritt einen Assistenten fragt, sind Assistenten ausgeschaltet.",
       "agentLimit": "Sein Agent hat eine Grenze erreicht.",
       "agentUnreachable": "Sein Agent war nicht erreichbar.",
       "agentTimedOut": "Der Agent hat nicht rechtzeitig geantwortet.",

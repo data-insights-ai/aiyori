@@ -226,9 +226,14 @@ const (
 	// ErrorAccountLost is a post the workflow's own account may no longer
 	// make: it was disabled.
 	ErrorAccountLost = "accountLost"
-	// ErrorAgentLost is an agent step whose assistant may not answer
-	// in its place: the channel's assistants are off, or it is no member.
+	// ErrorAgentLost is an agent step whose agent is disabled or deleted, or
+	// may no longer answer for another reason than the two below.
 	ErrorAgentLost = "agentLost"
+	// ErrorAgentNotMember is an agent step whose agent is no member of its
+	// place, and may not be asked there without being one.
+	ErrorAgentNotMember = "agentNotMember"
+	// ErrorAssistantsOff is an agent step whose place has assistants off.
+	ErrorAssistantsOff = "assistantsOff"
 	// ErrorAgentLimit is an agent step that a cap, the hour's runs
 	// or billing refused: a spending limit, no key that pays, or too many
 	// runs of the hour.

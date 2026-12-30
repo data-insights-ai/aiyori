@@ -189,13 +189,13 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 // answersThere is nil when the assistant answers in place, read as the
 // assistant as identity rebuilds it now, as an event rule's is: an active
 // account, a member of the place, not archived, with the channel's
-// assistants on. Failed as agentLost, which pauses the workflow,
-// when it does not.
+// assistants on. When it does not, the outcome says why and pauses the
+// workflow.
 func (s *Service) answersThere(ctx context.Context, assistantID, place uuid.UUID) (*outcome, error) {
-	lost := &outcome{failed: workflows.ErrorAgentLost, lost: true}
+	lost := func(why string) (*outcome, error) { return &outcome{failed: why, lost: true}, nil }
 	p, err := s.p.Accounts.PrincipalOf(ctx, assistantID, uuid.UUID{})
 	if Refused(err) {
-		return lost, nil
+		return lost(workflows.ErrorAgentLost)
 	}
 	if err != nil {
 		return nil, err
@@ -204,8 +204,13 @@ func (s *Service) answersThere(ctx context.Context, assistantID, place uuid.UUID
 	if err != nil && !Refused(err) {
 		return nil, err
 	}
-	if err != nil || c.Role == "" || c.Archived() || c.AssistantMode == chat.AssistantOff {
-		return lost, nil
+	switch {
+	case err != nil || c.Role == "":
+		return lost(workflows.ErrorAgentNotMember)
+	case c.AssistantMode == chat.AssistantOff:
+		return lost(workflows.ErrorAssistantsOff)
+	case c.Archived():
+		return lost(workflows.ErrorAgentLost)
 	}
 	return nil, nil
 }

@@ -114,7 +114,6 @@ func (s *Service) askOutside(ctx context.Context, a act, agent uuid.UUID) (outco
 
 // outsideAnswer asks once and reads how the call stands.
 func (s *Service) outsideAnswer(ctx context.Context, a act, agent uuid.UUID) (outcome, error) {
-	lost := outcome{failed: workflows.ErrorAgentLost, lost: true}
 	active, err := s.p.Accounts.ActiveOf(ctx, []uuid.UUID{agent})
 	if err != nil {
 		return outcome{}, err
@@ -122,7 +121,7 @@ func (s *Service) outsideAnswer(ctx context.Context, a act, agent uuid.UUID) (ou
 	// An upkeep reads the channel with an assistant's tools: its own
 	// instruction goes to no agent outside.
 	if len(active) == 0 || a.w.BuiltIn != "" {
-		return lost, nil
+		return outcome{failed: workflows.ErrorAgentLost, lost: true}, nil
 	}
 	deadline := outsideDeadline(a)
 	call, out, err := s.stepCall(ctx, a, agent, deadline)
@@ -131,7 +130,7 @@ func (s *Service) outsideAnswer(ctx context.Context, a act, agent uuid.UUID) (ou
 	}
 	if call.Outcome == "" && call.Member {
 		if there, err := s.memberThere(ctx, agent, call.ChannelID); err != nil || !there {
-			return lost, err
+			return outcome{failed: workflows.ErrorAgentNotMember, lost: true}, err
 		}
 	}
 	return s.outsideCall(a, call, deadline)
@@ -265,25 +264,27 @@ func (s *Service) memberThere(ctx context.Context, agent, place uuid.UUID) (bool
 	return false, err
 }
 
-// question is the message that asks agent: the instruction as its owner
-// wrote it, and what its references name apart from it as material, as a
-// hosted agent gets them (material): others wrote those values, and in the
-// instruction the agent would take them for the owner's words. A person is
-// their id, and a reference without a value is left out.
+// question is the message that asks agent: its owner's instruction, where
+// each reference says that its value is below or that there is none, and
+// the values apart from it as material, as a hosted agent gets them
+// (material): others wrote them, and in the instruction the agent would
+// take them for the owner's words. A person is their id.
 func (s *Service) question(a act, agent uuid.UUID) (string, error) {
 	instruction, _ := a.step.Fields["instruction"].(string)
 	resolve, values := s.resolver(a), map[string]string{}
-	_, err := engine.Fill(instruction, func(ref string) (string, bool, error) {
+	asks, err := engine.Fill(instruction, func(ref string) (string, bool, error) {
 		v, ok, err := resolve(ref)
-		if ok && err == nil {
-			values[ref] = v
+		typed := ref == "trigger.text" && a.prog.TriggerKind() == "command"
+		if err != nil || !ok || v == "" {
+			return stepask.Without(ref, typed), true, err
 		}
-		return "", ok, err
+		values[ref] = v
+		return stepask.Below(ref, typed), true, nil
 	})
 	if err != nil {
 		return "", err
 	}
-	return stepask.Text(agent, instruction, values)
+	return stepask.Text(agent, asks, values)
 }
 
 // outsideCall is how the step stands with its call: answered, it gives the

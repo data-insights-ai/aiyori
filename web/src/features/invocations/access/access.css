@@ -1,0 +1,4 @@
+/* What keeps an agent from answering, under the control that chose it. */
+.agent-there {
+  margin-block-start: var(--di-space-8);
+}
