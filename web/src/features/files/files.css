@@ -1,16 +1,28 @@
 /* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
-/* Files dragged over a composer: it takes them where they are dropped. */
-.composer-drop {
+/* Files dragged over a conversation or a thread, which takes them wherever
+ * they are dropped: its messages stay in view under the frame. */
+:where(section:has(> .files-drop)) {
+  position: relative;
+}
+
+.files-drop {
   position: absolute;
-  inset: 0;
+  inset: var(--di-space-4);
+  z-index: 1;
   display: grid;
   place-items: center;
-  margin: 0;
-  font-weight: var(--di-weight-semibold);
-  background: var(--di-bg-selected);
   border: 2px dashed var(--di-border-strong);
-  border-radius: var(--di-radius-control);
+  border-radius: var(--di-radius-surface);
   pointer-events: none;
+}
+
+.files-drop > p {
+  margin: 0;
+  padding: var(--di-space-8) var(--di-space-16);
+  font-weight: var(--di-weight-semibold);
+  /* The selection is see-through in the dark theme. */
+  background: linear-gradient(var(--di-bg-selected), var(--di-bg-selected)), var(--di-bg-surface);
+  border-radius: var(--di-radius-control);
 }
 
 .att-chip-name {

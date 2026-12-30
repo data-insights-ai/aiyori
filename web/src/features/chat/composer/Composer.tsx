@@ -70,7 +70,6 @@ export function Composer({
       className="composer"
       // A receipt at the bottom stands above the composer and its Send.
       data-toasts-above=""
-      {...Object.assign({}, ...d.views.map((v) => v.form ?? {}))}
       onSubmit={(event) => {
         event.preventDefault();
         d.send();

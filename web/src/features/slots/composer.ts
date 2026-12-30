@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // The composer's contract with the actions that plug into it
 // (composerActions): what it offers them and what each adds, in its place.
-import type { DOMAttributes, ReactNode, RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import type { components } from '../../api/schema.gen';
 
@@ -118,8 +118,6 @@ export interface ComposerView {
    * text that starts with it is sent as written. */
   localCommands?: Partial<Record<string, LocalCommand | null>>;
   completion?: SlashCompletion;
-  /** Handlers on the composer's form (dropping files). */
-  form?: Partial<Pick<DOMAttributes<HTMLFormElement>, 'onDragOver' | 'onDragLeave' | 'onDrop'>>;
   /** Above the quote (a command's private answer), between the quote and
    * the text (pending files), a tool in the "+" (attaching, sending later),
    * under the text before what went wrong (a hint), merged into the send

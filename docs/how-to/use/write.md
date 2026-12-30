@@ -98,8 +98,9 @@ and who acknowledged. Pressed again, it takes yours back.
 
 ## Attach files
 
-1. Drop or paste the files on the message field, or choose **Attach
-   files** under **+**.
+1. Drop the files anywhere in a conversation you can write in, or in a
+   thread to attach them to your reply there. Or paste them into the
+   message field, or choose **Attach files** under **+**.
 2. Wait until each file shows **ready**, then send. A file that is too
    large, blocked or whose upload failed holds the message back until you
    remove it.
