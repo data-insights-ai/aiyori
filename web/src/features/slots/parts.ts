@@ -76,8 +76,9 @@ export interface MessagePart {
 export interface MessageMenuPart {
   /** Where its items stand: by default among saving and pinning; `text`
    * after copying the text and the link, for what works on the text
-   * (Translate). */
-  place?: 'text';
+   * (Translate); `edit` after Edit, only while the reader may edit the
+   * message (Edit with your agent). */
+  place?: 'text' | 'edit';
   /** A part that is a submenu: the i18n key of the item that opens it;
    * the part names its items' group ("Set a reminder for:"). */
   submenu?: string;
@@ -85,8 +86,26 @@ export interface MessageMenuPart {
     message: Message;
     close: () => void;
     dialog: (node: ReactNode) => void;
+    /** Starts editing the message with the help to write open
+     * (WritingHelpPart), for a part at `edit`. */
+    editWithHelp?: (() => void) | undefined;
   }>;
 }
+
+/** Help with a text the person writes outside the composer, whose actions
+ * are its own slot: under the text while they edit a message (the
+ * assistant's suggestions). Never for an end-to-end encrypted one. */
+export type WritingHelpPart = Part<{
+  channelId: string;
+  threadRootId: string | undefined;
+  /** The text field's id, which gets the focus back. */
+  fieldId: string;
+  text: string;
+  /** Replaces the text as one step the person can undo. */
+  revise: (text: string) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}>;
 
 /** A mark of a conversation's header, after its name (shares' mark,
  * notify's "Muted"). */

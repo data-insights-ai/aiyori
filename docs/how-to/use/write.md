@@ -26,7 +26,7 @@ that starts with `- `, `1. `, `# `, `> ` or `---` turns into a list,
 a heading, a quote or a rule as you type it.
 
 **+** only adds to the message: **Attach files**, **Send later…**,
-**Priority…** and **Revise with agent…**. What you choose shows as a
+**Priority…** and **Write with agent…**. What you choose shows as a
 chip above the text, with **×** to remove it.
 
 To format, select text: a bar appears over it with **Bold**, **Italic**,

@@ -18,7 +18,7 @@ reads only what that account may read, at the moment it runs:
 | Observe mode in a channel | every new message of a person in that channel |
 | An event rule from before 0.5.0 its upgrade has not copied into a workflow yet | the channel up to the message that fired the rule |
 | A slash command (`/catchup`, `/summarize`, `/ask`, `/decisions`) or a translation | what the person who typed it may read |
-| Draft help in the composer | the draft, and, when asked, the conversation as that person reads it. Never in an end-to-end encrypted conversation. |
+| Writing with one's agent, in the message field or while editing one's own message | the text, and for a request in the person's own words or a suggested reply, the newest messages of the conversation as that person reads them. Never in an end-to-end encrypted conversation. |
 | A follow-up or recurring task the assistant set | the thread it was set in, or the task's channel as the owner reads it |
 
 The workspace search finds only messages everyone in the conversation

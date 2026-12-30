@@ -201,6 +201,20 @@ func (r Roster) Mentions(text string, notify bool) string {
 	})
 }
 
+// Named is text the model wrote with each ref, as a mention or alone, as
+// that account's name: for a text its reader sends as their own (a
+// revision), where a ref means nothing and mentions nobody.
+func (r Roster) Named(text string) string {
+	name := func(ref, unknown string) string {
+		if ids := r.byRef[ref]; len(ids) == 1 && r.People[ids[0]].DisplayName != "" {
+			return mentions.Escape(r.People[ids[0]].DisplayName)
+		}
+		return unknown
+	}
+	out := mentions.ReplaceMatches(text, written, func(token string) string { return name(token, "<@"+token+">") })
+	return refToken.ReplaceAllStringFunc(out, func(ref string) string { return name(ref, ref) })
+}
+
 // refToken is a ref in a text of the call.
 var refToken = regexp.MustCompile(`\bp-[0-9a-f]{10}\b`)
 

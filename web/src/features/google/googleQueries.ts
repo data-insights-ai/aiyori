@@ -41,8 +41,7 @@ export const useConnectGoogle = () => useConnectBuiltin(googleConnector);
 export const useGoogleClient = () => useInstallationApp(googleConnector);
 
 /** Whether the caller connected a Google account whose calendar their
- * assistant may read while it drafts for them (draft help's "Ask your
- * calendar"). */
+ * assistant may read while it writes with them ("Use my calendar"). */
 export function useHasCalendar(): boolean {
   return useGoogleAccounts().some((c) => c.accesses.includes('calendar'));
 }

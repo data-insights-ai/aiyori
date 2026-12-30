@@ -38,9 +38,6 @@ export interface ComposerContext {
   /** Replaces the text as one step the person can undo, as if typed: an
    * assistant's revision of the draft. */
   revise: (text: string) => void;
-  /** Takes the newest step of the text back, as Ctrl+Z does: a revision
-   * the person does not want. */
-  undo: () => void;
   /** Starts a piece of text at the caret that `set` replaces as it grows
    * (dictated words, interim first, then final), apart from the text
    * before it by a space; typing elsewhere meanwhile moves it along. */

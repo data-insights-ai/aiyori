@@ -1,14 +1,27 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, Toolbar, useKeyboardInset } from '@data-insights-ai/ui';
 import type { Editor } from '@tiptap/core';
-import { type RefObject, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  type RefObject,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { composing } from '../../../../ui/composing';
 import { ErrorText } from '../../../../ui/ErrorText';
+import { PartBoundary } from '../../../../ui/PartBoundary';
 import { frameOf } from '../../../../ui/frames';
 import { readKept, useKeptState, writeKept } from '../../../../ui/keptState';
+import { type WritingHelpPart, slot } from '../../../slots';
+import { editHelpKey } from '../../actions';
 import { MentionField, writingOn } from '../lazyParts';
+import { revising } from '../revising';
 import { Markdown } from '../../markdown';
 import { type Message, useEditMessage } from '../..';
 import { EditInView } from './editInView';
@@ -19,7 +32,8 @@ import './edit.css';
  * Shift+Enter adds a line, Escape cancels. Mentions read `@Name` and stay
  * their tokens. Of a quote or forward only one's own comment is edited:
  * the quoted words stay as their author wrote them (the server refuses
- * else). What was changed is kept while the person looks at another
+ * else). The features' help to write (an agent's suggestions) stands
+ * under the text. What was changed is kept while the person looks at another
  * conversation, and the focus goes back to where the edit started. */
 export function EditForm({ message, onDone }: { message: Message; onDone: () => void }) {
   const { t } = useTranslation();
@@ -29,9 +43,11 @@ export function EditForm({ message, onDone }: { message: Message; onDone: () => 
   const kept = `edit:${message.id}`;
   const [text = comment, setText] = useKeptState<string>(kept);
   const form = useRef<HTMLFormElement>(null);
-  const { editor, onEditor } = useStartHere(form);
+  const [helped = false, setHelped] = useKeptState<boolean>(editHelpKey(message.id));
+  const { editor, onEditor } = useStartHere(form, helped);
   const done = () => {
     focusBack(form.current, message.id);
+    setHelped(undefined);
     setText(undefined);
     onDone();
   };
@@ -87,18 +103,45 @@ export function EditForm({ message, onDone }: { message: Message; onDone: () => 
           }
         }}
       />
-      <Toolbar align="end">
-        <Button variant="secondary" size="sm" type="button" onClick={done}>
-          {t('chat.message.cancel')}
-        </Button>
-        <Button size="sm" type="submit" loading={edit.isPending}>
-          {t('chat.message.save')}
-        </Button>
-      </Toolbar>
+      <EditHelp
+        message={message}
+        fieldId={id}
+        text={text}
+        {...revising(editor, setText, { text })}
+        open={helped}
+        onOpenChange={setHelped}
+      />
+      <EditButtons saving={edit.isPending} onCancel={done} />
       {/* A member's message is refused only for @channel or @here. */}
       <ErrorText error={edit.error} forbidden={t('chat.mention.refused')} />
     </form>
   );
+}
+
+function EditButtons({ saving, onCancel }: { saving: boolean; onCancel: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Toolbar align="end">
+      <Button variant="secondary" size="sm" type="button" onClick={onCancel}>
+        {t('chat.message.cancel')}
+      </Button>
+      <Button size="sm" type="submit" loading={saving}>
+        {t('chat.message.save')}
+      </Button>
+    </Toolbar>
+  );
+}
+
+/** What the features help the text with (WritingHelpPart). */
+function EditHelp({
+  message,
+  ...help
+}: { message: Message } & Omit<ComponentProps<WritingHelpPart>, 'channelId' | 'threadRootId'>) {
+  return slot('writingHelp').map((Help, i) => (
+    <PartBoundary key={i}>
+      <Help {...help} channelId={message.channelId} threadRootId={message.threadRootId} />
+    </PartBoundary>
+  ));
 }
 
 const startedAt = (messageId: string) => `edit-from:${messageId}`;
@@ -129,14 +172,16 @@ function focusBack(form: HTMLFormElement | null, messageId: string) {
  * line at the top of the conversation, its editor scrolled to its start.
  * When the keyboard comes in on a phone, the feed shows the message from
  * its first line again, once, its editor at its start, and the editor
- * follows the caret as one types. */
-function useStartHere(form: RefObject<HTMLFormElement | null>) {
+ * follows the caret as one types. An edit that starts with the help to
+ * write open leaves the focus to that. */
+function useStartHere(form: RefObject<HTMLFormElement | null>, helped: boolean) {
+  const [toHelp] = useState(helped);
   const [editor, setEditor] = useState<Editor>();
   const inView = useContext(EditInView);
   useEffect(() => {
     if (!editor) return;
     const frame = requestAnimationFrame(() => {
-      editor.commands.focus('end', { scrollIntoView: false });
+      if (!toHelp) editor.commands.focus('end', { scrollIntoView: false });
       const el = form.current;
       if (!el) return;
       // A long message would show its end, where the caret is.
@@ -147,7 +192,7 @@ function useStartHere(form: RefObject<HTMLFormElement | null>) {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [editor, form, inView]);
+  }, [editor, form, inView, toHelp]);
   const { open } = useKeyboardInset();
   const shown = useRef(false);
   useEffect(() => {

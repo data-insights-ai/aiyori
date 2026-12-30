@@ -3158,6 +3158,7 @@ const (
 	DraftRevisionRequestPresetFriendly    DraftRevisionRequestPreset = "friendly"
 	DraftRevisionRequestPresetImprove     DraftRevisionRequestPreset = "improve"
 	DraftRevisionRequestPresetMarkdown    DraftRevisionRequestPreset = "markdown"
+	DraftRevisionRequestPresetReply       DraftRevisionRequestPreset = "reply"
 	DraftRevisionRequestPresetShorter     DraftRevisionRequestPreset = "shorter"
 	DraftRevisionRequestPresetTranslate   DraftRevisionRequestPreset = "translate"
 )
@@ -3174,6 +3175,8 @@ func (e DraftRevisionRequestPreset) Valid() bool {
 	case DraftRevisionRequestPresetImprove:
 		return true
 	case DraftRevisionRequestPresetMarkdown:
+		return true
+	case DraftRevisionRequestPresetReply:
 		return true
 	case DraftRevisionRequestPresetShorter:
 		return true
@@ -10384,7 +10387,7 @@ type DraftRevisionRequest struct {
 	// Context What the assistant reads besides the draft: `conversation`, the newest messages of the thread or channel, as the caller may read them; `calendar`, the caller's free and busy times, and their events where they let them be read, with a key only when it holds calendar:read (403 otherwise; 409 without a connected calendar). Nothing when absent.
 	Context *[]DraftRevisionRequestContext `json:"context,omitempty"`
 
-	// Draft The draft as the message field holds it, Markdown with mentions as their tokens, which the revision keeps; empty only with the context calendar.
+	// Draft The draft as the message field holds it, Markdown with mentions as their tokens, which the revision keeps; empty only with the context calendar, with the preset `reply`, or with an instruction and the context conversation.
 	Draft string `json:"draft"`
 
 	// Instruction The caller's own instruction, in any language; required without a preset.
@@ -10393,7 +10396,7 @@ type DraftRevisionRequest struct {
 	// Language The BCP 47 tag to translate into; required with `translate`, refused otherwise.
 	Language *string `json:"language,omitempty"`
 
-	// Preset What to do with the draft: improve it, fix spelling and grammar alone, make it shorter, more formal or friendlier, format it as Markdown, or translate it into `language`. Without it, `instruction` says what to do; with it, `instruction` adds to it.
+	// Preset What to do with the draft: improve it, fix spelling and grammar alone, make it shorter, more formal or friendlier, format it as Markdown, translate it into `language`, or write the caller's reply to the conversation, which `reply` always reads. Without it, `instruction` says what to do; with it, `instruction` adds to it.
 	Preset *DraftRevisionRequestPreset `json:"preset,omitempty"`
 
 	// ThreadRootId The thread the draft replies in, which `context` then reads instead of the channel.
@@ -10403,7 +10406,7 @@ type DraftRevisionRequest struct {
 // DraftRevisionRequestContext defines model for DraftRevisionRequest.Context.
 type DraftRevisionRequestContext string
 
-// DraftRevisionRequestPreset What to do with the draft: improve it, fix spelling and grammar alone, make it shorter, more formal or friendlier, format it as Markdown, or translate it into `language`. Without it, `instruction` says what to do; with it, `instruction` adds to it.
+// DraftRevisionRequestPreset What to do with the draft: improve it, fix spelling and grammar alone, make it shorter, more formal or friendlier, format it as Markdown, translate it into `language`, or write the caller's reply to the conversation, which `reply` always reads. Without it, `instruction` says what to do; with it, `instruction` adds to it.
 type DraftRevisionRequestPreset string
 
 // DraftRevisionResult defines model for DraftRevisionResult.

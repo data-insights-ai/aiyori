@@ -7,21 +7,12 @@ Decisions deliberately postponed, with the reason. Open work is in
   product: calls through an SFU such as LiveKit or Jitsi with its own TURN
   service. Import from Slack is not planned;
   import from Mattermost is built (the `imports` module).
-- **Federation with other chat systems** (Matrix, Slack Connect). Not
-  planned: every bridge doubles the permission and retention model.
 - **Apps in the App Store and on Google Play.** Not planned: distribution
   needs a paid Apple developer account. The web app stays ready to be
   wrapped unchanged (Capacitor around `web/dist`, no second code base): no
   feature depends on a browser-only API without going through one place
   that a wrapper could replace. Meanwhile iOS shows web push only to the
   PWA added to the home screen, so the app asks for that on iOS.
-- **Personal mail as conversations in the chat.** A person's own mail
-  shown like direct messages, grouped by its people. Not planned now: it
-  rebuilds a mail client (HTML mail rendered safely, quotes, signatures,
-  split threads, drafts, spam), puts the noise of a mailbox into the chat,
-  and needs Google's restricted-scope assessment for External use with
-  little gain over Gmail. The assistant's search over all mail and sharing
-  a mail into a channel cover the need. Comes back when customers ask for it.
 - **Team mailboxes through a shared connection of their own.** A shared
   address (`support@`) as a private channel: its mail threads as threads,
   notes, who takes one, replies sent as the team. Removed with the
@@ -42,6 +33,3 @@ Decisions deliberately postponed, with the reason. Open work is in
   mail; a per-domain egress proxy for sandboxes, so a command or script
   can be allowed for a host instead of by tool; origin sets for reading
   and writing in the browser, and a watch mode for sensitive sites.
-- **Firefox and desktop WebKit in the browser tests.** Chromium and the
-  phone project cover the app; comes back when a browser-specific bug
-  shows up.

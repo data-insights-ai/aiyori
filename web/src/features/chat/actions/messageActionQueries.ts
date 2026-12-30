@@ -54,6 +54,10 @@ export function useMarkUnread() {
   });
 }
 
+/** By which key (useKeptState) an edit keeps whether the help to write is
+ * open: the message's menu may start it so. */
+export const editHelpKey = (messageId: string) => `edit-help:${messageId}`;
+
 /** Where a composer writes: a channel's own (`channel:<id>`) or a thread's
  * (`thread:<rootId>`). */
 export function composerPlace(channelId: string, threadRootId?: string): string {

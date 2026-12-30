@@ -161,7 +161,6 @@ const context = (external: boolean): ComposerContext => ({
   text: '',
   replaceText: () => undefined,
   revise: () => undefined,
-  undo: () => undefined,
   insertion: () => ({ set: () => undefined, end: () => undefined }),
   alsoInChannel: false,
   priority: undefined,
