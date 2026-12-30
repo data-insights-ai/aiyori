@@ -155,9 +155,13 @@ func TestAnAnswerSentAgainIsTheFirst(t *testing.T) {
 	args := map[string]any{"channel_id": w.private.String(), "message_id": m.ID.String(), "handle": "the-handle",
 		"reply_id": calls.Calls[0].ReplyID.String(), "text": "The first", "idempotency_key": "once"}
 	first := w.tool(t, key, "answer_question", args)
-	again := w.tool(t, key, "answer_question", args)
-	if first["thread_root"] != root.ID.String() || again["id"] != first["id"] {
-		t.Errorf("answered %v and again %v, want the first in the thread both times", first, again)
+	if first["thread_root"] != root.ID.String() {
+		t.Errorf("answered %v, want it in the thread", first)
+	}
+	for range 5 { // the body is written anew each time
+		if again := w.tool(t, key, "answer_question", args); again["id"] != first["id"] {
+			t.Errorf("again %v, want the first, %v", again, first)
+		}
 	}
 	delete(args, "reply_id")
 	delete(args, "text")

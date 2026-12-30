@@ -226,7 +226,9 @@ func request(ctx context.Context, t Tool, in map[string]any) (*http.Request, err
 func requestBody(t Tool, in map[string]any) (io.Reader, string, error) {
 	switch {
 	case t.body && in["body"] != nil:
-		raw, err := json.Marshal(in["body"])
+		// The same input is the same body, or an Idempotency-Key sent again
+		// is refused as another request's.
+		raw, err := json.Marshal(in["body"], json.Deterministic(true))
 		if err != nil {
 			return nil, "", fmt.Errorf("body: %w", err)
 		}
