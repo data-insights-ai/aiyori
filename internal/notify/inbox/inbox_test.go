@@ -57,6 +57,21 @@ func TestInboxGathersWhatNeedsThePerson(t *testing.T) {
 	}
 }
 
+// The number for the app's icon counts one page of threads, as the web app
+// does (inboxItems.test.ts).
+func TestOpenItemsCountsOnePageOfThreads(t *testing.T) {
+	h := notifytest.NewHarness(t)
+	ada, adaID := h.Person()
+	general := h.Channel(adaID)
+	for range 51 {
+		h.Conversations.Threads = append(h.Conversations.Threads, notify.Thread{ChannelID: general, RootID: uuid.NewV7(), Unread: 1, LastReplyAt: h.Now})
+	}
+	open, err := h.Inbox.OpenItems(ada)
+	if err != nil || open != 50 {
+		t.Errorf("%d open items, %v; want 50", open, err)
+	}
+}
+
 func TestNotificationsArePagedAndOnlyTheRecipientReadsThem(t *testing.T) {
 	h := notifytest.NewHarness(t)
 	ada, adaID := h.Person()

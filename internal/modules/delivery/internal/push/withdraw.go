@@ -51,6 +51,9 @@ func (s *Service) Withdraw(ctx context.Context, userID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
+	if len(subs) > 0 && !slices.ContainsFunc(subs, silent) {
+		return nil // nothing to count for
+	}
 	contact, err := s.Directory.Contact(ctx, userID)
 	if err != nil {
 		return err

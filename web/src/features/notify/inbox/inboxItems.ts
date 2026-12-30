@@ -184,11 +184,11 @@ export function useMarkDone() {
 
 /** Whether an item counts toward a badge: everything Activity lists but
  * the reactions to the person's messages, which only show there. */
-export const badged = (item: Item) => item.kind !== 'reaction';
+export const badged = (item: Pick<Item, 'kind'>) => item.kind !== 'reaction';
 
 /** Whether an item asks for the person, which the number on the installed
  * app's icon counts: neither a reaction nor a channel that is only unread. */
-const needsPerson = (item: Item) => badged(item) && item.kind !== 'channel';
+const needsPerson = (item: Pick<Item, 'kind'>) => badged(item) && item.kind !== 'channel';
 
 /** The threads the icon's number counts at most: the first page of them,
  * however many Activity loaded. */
@@ -196,7 +196,7 @@ const countedThreads = 50;
 
 /** How many items ask for the person, which a push brings too
  * (inbox.Service.OpenItems). */
-function openCount(items: Item[]): number {
+export function openCount(items: Pick<Item, 'kind'>[]): number {
   const asking = items.filter(needsPerson);
   const threads = asking.filter((i) => i.kind === 'thread').length;
   return asking.length - Math.max(0, threads - countedThreads);
