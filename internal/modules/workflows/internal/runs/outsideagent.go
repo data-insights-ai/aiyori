@@ -290,11 +290,13 @@ func (s *Service) question(a act, agent uuid.UUID) (string, error) {
 // answer's message, whose text a later step reads through chat; open, it
 // waits until its deadline and then fails as agentTimedOut; ended otherwise,
 // it fails with why. A question at the top starts the run's thread there,
-// where it has none.
+// where it has none, not even the one its command was typed in (its first
+// message may be gone).
 func (s *Service) outsideCall(a act, call invocations.Invocation, deadline time.Time) (outcome, error) {
 	values := map[string]string{}
 	thread := runThread(call.ChannelID)
-	if _, started := a.r.Data[thread]; !started && call.ThreadRootID == (uuid.UUID{}) && threadMode(a.step) == "run" {
+	_, started := a.r.Data[thread]
+	if !started && call.ThreadRootID == (uuid.UUID{}) && threadMode(a.step) == "run" && !s.commandThreadStands(a, call.ChannelID) {
 		values[thread] = call.MessageID.String()
 	}
 	switch call.Outcome {

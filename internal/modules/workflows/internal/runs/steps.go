@@ -282,7 +282,8 @@ func resolved(a act, v string) string {
 // webhook's old URL named (leadRoot), none, the trigger's
 // message's thread where the post goes to that message's place (beside:
 // none for a message at the top, as an outgoing webhook answered), or one
-// thread of the run per place (the default), started by its first post.
+// thread of the run per place (the default), started by its first post. The
+// thread a command was typed in is the trigger's and the run's there.
 func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 	if a.top {
 		return uuid.UUID{}, nil
@@ -296,7 +297,7 @@ func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 	case "trigger", "beside":
 		id, err := uuid.Parse(a.r.Data["trigger.message"])
 		if err != nil || a.r.Data["trigger.place"] != place.String() {
-			return uuid.UUID{}, nil //nolint:nilerr // a run without a trigger's message there posts in the place
+			return commandRoot(a, place), nil //nolint:nilerr // a run without a trigger's message there posts in the place
 		}
 		m, err := s.p.Chat.Message(a.owner, id)
 		if Refused(err) {
@@ -312,7 +313,7 @@ func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 	}
 	root, err := uuid.Parse(a.r.Data[runThread(place)])
 	if err != nil {
-		return uuid.UUID{}, nil //nolint:nilerr // the run's first post there starts its thread
+		return commandRoot(a, place), nil //nolint:nilerr // else the run's first post there starts its thread
 	}
 	return root, nil
 }

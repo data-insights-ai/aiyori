@@ -116,7 +116,7 @@ func (c Commands) Run(ctx context.Context, at module.SlashContext, run module.Sl
 	if err != nil {
 		return module.SlashResult{}, true, fmt.Errorf("%w: %w", workflows.ErrForbidden, err)
 	}
-	d, err := c.s.StartIn(identity.WithPrincipal(ctx, p), w.ID, at.Channel.ID, run.Arguments)
+	d, err := c.s.startIn(identity.WithPrincipal(ctx, p), w.ID, at.Channel.ID, run.ThreadRootID, run.Arguments)
 	if err != nil {
 		return module.SlashResult{}, true, err
 	}
@@ -183,12 +183,30 @@ func holding(ctx context.Context) bool {
 	return c != nil && c.hold && c.answer == nil
 }
 
-// The run's data of the command's place as the caller saw it and its
-// thread, which the event sends: a definition cannot name them.
+// The run's data of the command's place as the caller of one that works
+// everywhere saw it, which its event sends, and of the thread a command was
+// typed in: a definition cannot name them.
 const (
 	commandPlaceName = "command.placeName"
 	commandThread    = "command.threadRootId"
 )
+
+// commandRoot is the thread the run's command was typed in, zero for none
+// in place: the run posts there, so whom it asks reads that thread.
+func commandRoot(a act, place uuid.UUID) uuid.UUID {
+	root, err := uuid.Parse(a.r.Data[commandThread])
+	if err != nil || a.r.Data["trigger.place"] != place.String() {
+		return uuid.UUID{}
+	}
+	return root
+}
+
+// commandThreadStands reports whether the run's command was typed in a
+// thread of place whose first message is still there.
+func (s *Service) commandThreadStands(a act, place uuid.UUID) bool {
+	root := commandRoot(a, place)
+	return root != (uuid.UUID{}) && !errors.Is(s.p.Chat.CanPost(a.owner, place, chat.NewMessage{ThreadRootID: root}), chat.ErrNoThread)
+}
 
 // everywhere are the workflows whose command works in every
 // conversation that takes commands.
