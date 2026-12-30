@@ -51,6 +51,10 @@ func TestInboxGathersWhatNeedsThePerson(t *testing.T) {
 	if len(in.Threads) != 1 || in.Threads[0].ThreadRootID != followed || in.Threads[0].Unread != 4 {
 		t.Errorf("threads = %+v, want the followed thread with its four unread replies, once", in.Threads)
 	}
+	open, err := h.Inbox.OpenItems(ada)
+	if err != nil || open != 5 {
+		t.Errorf("%d open items, %v; want the direct one, the mention, the thread, the reminder and the group's", open, err)
+	}
 }
 
 func TestNotificationsArePagedAndOnlyTheRecipientReadsThem(t *testing.T) {

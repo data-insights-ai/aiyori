@@ -14,6 +14,7 @@ import { inboxFrame, inboxPages } from '../testing';
 import { notifyMe, notifyState } from '../mocks/notifyState';
 import { scrollToEnds } from '../../../test/intersection';
 import { recordGets } from '../../../test/requests';
+import { mockRealtime } from '../../../mocks/realtime';
 import { server } from '../../../mocks/server';
 import {
   chatPages,
@@ -454,6 +455,15 @@ test("the app's icon shows how many items ask for the person, and nothing after 
   });
   expect(unread).toBeGreaterThan(0);
   expect(app.clearAppBadge).not.toHaveBeenCalled();
+  // A push changed it meanwhile: the page sets its own, although unchanged.
+  app.setAppBadge.mockClear();
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(app.setAppBadge).toHaveBeenCalledExactlyOnceWith(8 - unread);
+  mockRealtime.emit(`user:${mockAccounts()[0]?.id ?? ''}`, { type: 'notification.changed' });
+  await waitFor(() => {
+    expect(app.setAppBadge.mock.calls.length).toBeGreaterThan(1);
+  });
+  expect(app.setAppBadge).toHaveBeenLastCalledWith(8 - unread);
   cleanup();
   expect(app.clearAppBadge).toHaveBeenCalledOnce();
 });

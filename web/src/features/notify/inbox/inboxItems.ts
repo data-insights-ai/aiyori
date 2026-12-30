@@ -187,22 +187,47 @@ export function useMarkDone() {
 export const badged = (item: Item) => item.kind !== 'reaction';
 
 /** Whether an item asks for the person, which the number on the installed
- * app's icon counts: neither a reaction nor a channel that is only unread.
- * A push brings the same number (inbox.Inbox.Open). */
+ * app's icon counts: neither a reaction nor a channel that is only unread. */
 const needsPerson = (item: Item) => badged(item) && item.kind !== 'channel';
 
+/** The threads the icon's number counts at most: the first page of them,
+ * however many Activity loaded. */
+const countedThreads = 50;
+
+/** How many items ask for the person, which a push brings too
+ * (inbox.Service.OpenItems). */
+function openCount(items: Item[]): number {
+  const asking = items.filter(needsPerson);
+  const threads = asking.filter((i) => i.kind === 'thread').length;
+  return asking.length - Math.max(0, threads - countedThreads);
+}
+
 /** Keeps the number on the installed app's icon (showOpen) while the app is
- * open, and takes it away as the person signs out. */
+ * open, and takes it away as the person signs out. A push may have changed
+ * it behind the page's back, so the page sets it again, unchanged or not,
+ * with every read and as it comes to the front. */
 export function useAppBadge(me: string): void {
   const inbox = useInbox();
   const reads = useItemReads();
   const itemsOf = useInboxItems(me);
   // Until everything is there, the number of the last push stays.
-  const open =
-    inbox.data && !reads.pending ? itemsOf(inbox.data).filter(needsPerson).length : undefined;
+  const open = inbox.data && !reads.pending ? openCount(itemsOf(inbox.data)) : undefined;
+  const readAt = Math.max(
+    inbox.dataUpdatedAt,
+    useMyChannels().dataUpdatedAt,
+    reads.threads.dataUpdatedAt,
+  );
   useEffect(() => {
-    if (open !== undefined) void showOpen(open);
-  }, [open]);
+    if (open === undefined) return;
+    const show = () => {
+      if (document.visibilityState === 'visible') void showOpen(open);
+    };
+    void showOpen(open);
+    document.addEventListener('visibilitychange', show);
+    return () => {
+      document.removeEventListener('visibilitychange', show);
+    };
+  }, [open, readAt]);
   useEffect(() => () => void showOpen(0), []);
 }
 

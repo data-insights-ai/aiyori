@@ -118,7 +118,8 @@ The [installed app](get-started.md#install-the-app) shows on its icon how
 many things ask for you: conversations with new direct messages, mentions,
 threads with new replies, reminders and the like. Reactions and channels
 that only have new messages do not count, so the number can be lower than
-the bell's, which counts such channels. Signing out takes it away.
+the bell's, which counts such channels. Signing out takes it away; on a
+device you were signed out of from elsewhere, once the app is opened there.
 
 - **Allow notifications** for the app, or Safari shows no number. On a Mac
   you can switch it under **System Settings → Notifications → Aiyori**.

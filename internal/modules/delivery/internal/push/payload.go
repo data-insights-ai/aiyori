@@ -61,17 +61,17 @@ func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification
 	return payload, read, err
 }
 
-// open is how many items ask for the person (inbox.Inbox.Open), which the
+// open is how many items ask for the person (Notify.OpenItems), which the
 // browser shows on the installed app's icon while no page of it is open to
 // count; nil, which leaves the icon as it is, when they could not be
 // counted: the push matters more.
 func (s *Service) open(ctx context.Context, userID uuid.UUID, role identity.Role) *int {
-	in, err := s.Notify.Inbox(identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: role}))
+	open, err := s.Notify.OpenItems(identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: role}))
 	if err != nil {
 		s.Logger.WarnContext(ctx, "count for the app's icon failed", slog.String("user_id", userID.String()), slog.Any("error", err))
 		return nil
 	}
-	return new(in.Open())
+	return new(open)
 }
 
 // sender is who sent what a push tells of, as the person sees them, and

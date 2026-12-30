@@ -15,6 +15,10 @@ import (
 // inbox gathers.
 const inboxDepth = 200
 
+// openThreads bounds the threads OpenItems counts: the page the web app
+// loads and counts too (inboxItems.ts, countedThreads).
+const openThreads = 50
+
 // Inbox is what needs a person now, newest first in each part.
 type Inbox struct {
 	Channels []notify.Conversation
@@ -75,12 +79,28 @@ func (s *Service) Inbox(ctx context.Context) (Inbox, error) {
 	return in, nil
 }
 
-// Open is the number on the installed app's icon: the items that ask for
-// the person, so neither the reactions nor channels that are only unread,
-// or it would hardly ever go. The web app counts the same while it is open
-// (inboxItems.ts, needsPerson).
-func (in Inbox) Open() int {
-	return len(in.Direct) + len(in.Mentions) + len(in.Threads) + len(in.Notifications)
+// OpenItems is the number on the installed app's icon: how many items ask
+// for the caller, so neither the reactions, which it does not read, nor
+// channels that are only unread, or it would hardly ever go. The web app
+// counts the same while it is open (inboxItems.ts, needsPerson).
+func (s *Service) OpenItems(ctx context.Context) (int, error) {
+	me, err := notify.Caller(ctx)
+	if err != nil {
+		return 0, err
+	}
+	unread, err := s.store.UnreadOf(ctx, me, false, inboxDepth)
+	if err != nil {
+		return 0, err
+	}
+	threads, err := s.kernel.Conversations().UnreadThreads(ctx, openThreads)
+	if err != nil {
+		return 0, err
+	}
+	var in Inbox
+	if err := s.conversationsOf(ctx, me, &in); err != nil {
+		return 0, err
+	}
+	return len(in.Direct) + len(unread) + len(threads), nil
 }
 
 // sort files the followed threads and the unread notifications, newest
