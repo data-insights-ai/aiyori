@@ -226,11 +226,22 @@ the provider's own tool search where rho-llm reports
 
 A module's tool that reads and changes what the conversation itself holds
 (`module.AssistantTool.Inside`: `list_documents`, `read_document`,
-`create_document`, `edit_document`, `create_data_set`) runs as the
+`create_document`, `edit_document`, `open_channel_document`,
+`create_data_set`) runs as the
 assistant, held to the conversation that asked. It is offered from the
 first round, holds no answer and asks nobody; a rule may still deny it. A
 workflow's step gets the documents' tools too; observers, event rules and
 a visitor get none.
+An assistant that is no member has none of these tools
+(`tools.ForVisitor`), and its prompt says why and who can add it
+(`tools.Index.Visitor`).
+
+`create_document_in_channel` is offered only in a person's direct
+conversation with the assistant. It writes as the assistant in a channel
+where the person may write too, with the key they asked with. The person
+confirms every call, whatever their trust rules, because the text leaves
+their conversation.
+
 The call carries what the run read (`ToolArgs.Material`), of which the
 module trusts only messages it reads again, and the grant names the
 workflow's run it comes from (`run_tool_grants.workflow_id`). Whether a

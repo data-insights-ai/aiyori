@@ -15,8 +15,8 @@ import {
 } from './hookQueries';
 import '../assistant.css';
 
-/** The tools that change the person's Google account: the person
- * confirms what each would write, shown in full. */
+/** The tools that write in the person's Google account or in another
+ * conversation: the person confirms what each would write, shown in full. */
 const writes = new Set([
   'calendar_create_event',
   'calendar_update_event',
@@ -29,6 +29,7 @@ const writes = new Set([
   'my_mail_draft',
   'my_mail_send',
   'my_mail_modify',
+  'create_document_in_channel',
 ]);
 
 /** The tools whose calls have words of their own; any other is named. */
@@ -107,7 +108,9 @@ function Decide({ confirmation, author }: { confirmation: AssistantConfirmation;
         <p>{t('hooks.confirm.runFiles', { count: input.files.length })}</p>
       ) : null}
       {tool === 'web_fetch' ? <p className="msg-answer-url">{text(input.url)}</p> : null}
-      {writes.has(tool) ? <CallInput tool={tool} input={input} /> : null}
+      {writes.has(tool) || !described.has(tool) ? (
+        <CallInput tool={tool} input={input} plain={!writes.has(tool)} />
+      ) : null}
       <AlwaysAllow id={`${id}-always`} choices={allow} onChange={setAlways} />
       <Toolbar>
         {choices.map((c) => (

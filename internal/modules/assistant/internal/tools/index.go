@@ -40,6 +40,9 @@ type Index struct {
 	// list them. It names no
 	// group, as no source said which it would have served.
 	ModulesErr error
+	// Visitor says the assistant is no member of the conversation, so
+	// ForVisitor took what acts there.
+	Visitor bool
 }
 
 // The index's bounds, so many connectors cost the prompt little: at most
@@ -166,6 +169,9 @@ func whyMissing(m module.MissingTools, g module.ToolGroup) string {
 // missing are the index's lines of what the run misses.
 func (x Index) missing() []string {
 	var lines []string
+	if x.Visitor {
+		lines = append(lines, visiting)
+	}
 	var seen []string
 	for _, m := range x.Modules {
 		g, ok := module.GroupOf(x.Groups, m.Group, m.Connector)
@@ -200,6 +206,12 @@ func (x Index) missing() []string {
 	}
 	return lines
 }
+
+// visiting is what an assistant misses where it is no member (ForVisitor).
+const visiting = "- This conversation's documents, record, polls, forms, reactions, files and follow-ups, and the search: " +
+	"you are no member here. Someone who manages the channel's members adds you to the channel; " +
+	"to a direct conversation between people nobody can add you, so there they ask you in a channel " +
+	"you are in or in their direct conversation with you."
 
 // restricted is why a run misses a connector its assistant may not use.
 const restricted = "the owner of this assistant limited which connectors it may use; " +

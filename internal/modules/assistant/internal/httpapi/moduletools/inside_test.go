@@ -24,8 +24,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// board is a source with one writing tool inside the conversation and one
-// that stores a draft for the person; at records each call's run.
+// board is a source with one writing tool inside the conversation, one
+// that stores a draft for the person and one that is judged elsewhere; at records each call's run.
 type board struct {
 	at *[]module.AssistantToolContext
 }
@@ -35,6 +35,8 @@ func (board) Tools(context.Context, module.AssistantToolContext) (module.ToolOff
 		Name: "edit_board", Group: "board", Writes: true, Inside: true, Needs: identity.ScopeChannelDocumentsWrite, Schema: map[string]any{"type": "object"},
 	}, {
 		Name: "propose_board", Group: "board", Writes: true, Drafts: true, Needs: identity.ScopeChannelDocumentsWrite, Schema: map[string]any{"type": "object"},
+	}, {
+		Name: "board_elsewhere", Group: "board", Judged: true, Needs: identity.ScopeChannelDocumentsWrite, Schema: map[string]any{"type": "object"},
 	}}}, nil
 }
 
@@ -84,10 +86,13 @@ func TestAWriteInsideOrOfADraftAsksAndHoldsNothing(t *testing.T) {
 			t.Errorf("called as %+v", got)
 		}
 	}
-	// Whether the person alone reads the answer is the grant's to say.
-	_, err := c.Call(t.Context(), module.AssistantToolContext{RunID: direct.ID}, "propose_board", jsontext.Value(`{}`), uuid.UUID{})
-	if err != nil || !called[2].Private {
-		t.Fatalf("in the direct conversation: %v, called as %+v", err, called)
+	// Whether the person alone reads the answer is the grant's to say, and a
+	// tool judged for another conversation learns what the run read too.
+	for i, tool := range []string{"propose_board", "board_elsewhere"} {
+		_, err := c.Call(t.Context(), module.AssistantToolContext{RunID: direct.ID, Material: claimed}, tool, jsontext.Value(`{}`), uuid.UUID{})
+		if err != nil || !called[2+i].Private || !slices.Equal(called[2+i].Material, material) {
+			t.Fatalf("%s in the direct conversation: %v, called as %+v", tool, err, called)
+		}
 	}
 	called = called[:2]
 	if _, err := c.Call(t.Context(), module.AssistantToolContext{RunID: keyed.ID}, "edit_board", jsontext.Value(`{}`), uuid.UUID{}); err == nil {

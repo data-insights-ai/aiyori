@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import { addReaction } from '../../chat/mocks/chatExtraState';
-import { id, me } from '../../chat/mocks/chatState';
+import { id, me, state as chat } from '../../chat/mocks/chatState';
 import { http } from '../../../mocks/http';
 import { gone, notifyMe } from '../../notify/mocks/notifyState';
 import { addProposalSource, type Decided } from '../../notify/mocks/proposals';
@@ -74,6 +74,19 @@ export const pageCall = {
   target: 'web/www.example.org',
 };
 
+/** A document in another channel, which the caller must confirm. */
+const documentCall = (): WaitCall => ({
+  tool: 'create_document_in_channel',
+  input: {
+    channel: `<#${chat.channels.find((c) => c.name === 'general')?.id ?? ''}>`,
+    title: 'Release notes',
+    markdown: '# Release notes\n\n- Files drop anywhere\n- [The plan](https://example.com/plan)',
+  },
+  target: 'tools/create_document_in_channel',
+});
+
+/** Asks for a document in another channel, which waits for the caller. */
+export const mockDocument = '[fake:call-document]';
 /** Asks for a browser call that types into a page, which waits for the caller. */
 export const mockBrowse = '[fake:call-browser]';
 /** Asks for a command with internet, which waits for the caller. */
@@ -93,6 +106,7 @@ export function markedCall(question: string): WaitCall | undefined {
     [mockCommand, commandCall],
     [mockPage, pageCall],
     [mockMail, mailCall],
+    [mockDocument, documentCall()],
   ];
   return calls.find(([marker]) => question.includes(marker))?.[1];
 }

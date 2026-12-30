@@ -82,6 +82,17 @@ Ask an assistant in the conversation to create a document, or to change one:
 “Add the decisions of this thread to the plan”. A workflow's agent step can
 do it too.
 
+- **The assistant has to be a member** of the conversation. Asked where it
+  is no member, it can only answer, and says so.
+- **The channel document**: “Create the channel document and write what this
+  channel is for”. It creates the document when there is none. Only owners
+  of the channel and admins make another document the channel document.
+- **In another channel**: write to the assistant directly, “Create a
+  document in #plans with these points”. You and the assistant must both be
+  able to write there, and you confirm it before anything is created.
+
+What the assistant writes is in the text at once or waits for a yes:
+
 - Where the channel lets automation act, the change is in the text at once,
   with a line beside it and **Written by** below. **Undo** there puts the
   text back as it was. The mark goes once someone edits the text.

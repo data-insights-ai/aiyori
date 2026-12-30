@@ -78,7 +78,7 @@ into a document.
   `propose_entries` keeps its name and creates entries in effect or
   proposals by the channel's setting and the foreign-input rule.
 - **Writing tools inside the conversation.** `propose_entries`,
-  `create_document` and `edit_document` change only the conversation's
+  `create_document`, `open_channel_document` and `edit_document` change only the conversation's
   record and documents, marked, shown and undone as above. Under [Trust rules](../explanation/trust-rules.md) they are reversible writes inside the conversation: they ask
   nobody, follow the channel's autonomy instead of trust rules, and run
   in unattended runs (a task, upkeep, a workflow's `agent` step).
@@ -122,7 +122,8 @@ into a document.
   message there, never a reply (its comments are the message's own
   thread), which shows it as a card and opens it. Its permissions are the conversation's: who reads the
   conversation reads it, who may post edits it. People, assistants
-  (tools `create_document`, `edit_document`), workflows (a step) and
+  (tools `create_document`, `open_channel_document`, `edit_document`; asked in
+  a direct conversation also `create_document_in_channel`), workflows (a step) and
   templates (a part) create one through the same operation.
 - **Content.** A document is the tree Tiptap edits, kept as its JSON:
   blocks (heading, paragraph, list, table, code, quote, callout) with

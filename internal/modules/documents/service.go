@@ -92,6 +92,12 @@ func (s *Service) writable(ctx context.Context, channelID uuid.UUID) (chat.Chann
 	return c, s.chat.CanPost(ctx, channelID, chat.NewMessage{})
 }
 
+// Writable refuses a conversation the caller may not write documents in.
+func (s *Service) Writable(ctx context.Context, channelID uuid.UUID) error {
+	_, err := s.writable(ctx, channelID)
+	return err
+}
+
 // readable is the document, once the caller reads its conversation.
 func (s *Service) readable(ctx context.Context, id uuid.UUID) (Document, chat.ChannelView, error) {
 	d, err := s.store.Document(ctx, id)

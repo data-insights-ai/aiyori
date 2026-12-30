@@ -31,6 +31,12 @@ func TestProposeEntriesGetsWhatTheRunRead(t *testing.T) {
 	if !slices.Equal(p.Material, want) {
 		t.Errorf("material %+v, want %+v", p.Material, want)
 	}
+	judged := plain
+	judged.Material = true
+	p, err = r.prepare(t.Context(), &runs.ToolCall{Name: "create_document_in_channel"}, judged)
+	if err != nil || !slices.Equal(p.Material, want) {
+		t.Errorf("a tool that is judged: %+v %v, want %+v", p.Material, err, want)
+	}
 	p, err = r.prepare(t.Context(), &runs.ToolCall{Name: "web_search"}, plain)
 	if err != nil {
 		t.Fatal(err)

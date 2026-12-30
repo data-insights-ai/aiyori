@@ -48,7 +48,8 @@ sharing to the public or outside the organization, permanent deletion
 (a module's declaration or `destructiveHint: true`), payments, and
 spreadsheet formulas (`formulas` of `sheets_edit` and
 `drive_create_file`). `ask_person`, a script reading the conversation
-with a key, and a task others read always ask; so does a
+with a key, a document an assistant creates in another conversation
+(`create_document_in_channel`), and a task others read always ask; so does a
 `propose_skill` that tells people outside the conversation, whatever
 the rules.
 
@@ -111,7 +112,8 @@ Each failure asks the person; none refuses.
 
 ## Writes inside the conversation
 
-`propose_entries`, `create_document` and `edit_document` change only
+`propose_entries`, `create_document`, `open_channel_document` and
+`edit_document` change only
 the conversation's own record and documents, marked with their `by`,
 shown in its history and undone in one action ([Record, documents and polls](../explanation/documents-and-polls.md)). They are not
 writing tools in the sense above: they ask nobody, follow the channel's

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { regional } from '../../../i18n/regional';
 import { zoned } from '../../../ui/when';
 import { visible } from '..';
+import { useMyChannels, usePlaceName } from '../../chat';
 import { useTimeZone } from '../../people';
 import { useClock } from '../../people/preferences';
 
@@ -14,6 +15,7 @@ type Input = Record<string, unknown>;
  * them: where it goes, who gets it, what it says, what it changes. */
 const order = [
   'account',
+  'channel',
   'mailId',
   'threadId',
   'replyAll',
@@ -37,6 +39,7 @@ const order = [
   'remove',
   'description',
   'text',
+  'markdown',
   'edits',
 ] as const;
 
@@ -44,7 +47,7 @@ type Field = (typeof order)[number];
 
 const lists = new Set<string>(['to', 'cc', 'attendees', 'add', 'remove']);
 const flags = new Set<string>(['replyAll', 'allDay', 'notifyAttendees']);
-const texts = new Set<string>(['description', 'text']);
+const texts = new Set<string>(['description', 'text', 'markdown']);
 const kinds = new Set(['document', 'spreadsheet', 'presentation', 'folder', 'text']);
 
 const known = new Set<string>([...order, 'formulas']);
@@ -57,15 +60,25 @@ const str = (v: unknown): string =>
  * words: a recipient, a text, a time or an edit the person did not ask
  * for shows before it is made. Formulas come with a warning, since one
  * can load a web address and send the spreadsheet's data with it. A
- * field this list does not know shows as it came.
+ * field this list does not know shows as it came, and so does every field
+ * of a `plain` call: another tool (a connector's) may mean something else
+ * by the same name.
  */
-export function CallInput({ tool, input }: { tool: string; input: Input }) {
+export function CallInput({
+  tool,
+  input,
+  plain = false,
+}: {
+  tool: string;
+  input: Input;
+  plain?: boolean;
+}) {
   const { t } = useTranslation();
-  const fields = order.filter((k) => input[k] !== undefined);
-  const others = Object.keys(input).filter((k) => !known.has(k));
+  const fields = plain ? [] : order.filter((k) => input[k] !== undefined);
+  const others = Object.keys(input).filter((k) => plain || !known.has(k));
   return (
     <>
-      {input.formulas === true && (
+      {!plain && input.formulas === true && (
         <Notice tone="warn">
           <NoticeText>
             <NoticeTitle>{t('hooks.confirm.formulas')}</NoticeTitle>
@@ -115,10 +128,20 @@ function Value({ field, value, allDay }: { field: Field; value: unknown; allDay:
     );
   if (flags.has(field)) return t(value === true ? 'hooks.confirm.on' : 'hooks.confirm.off');
   if (texts.has(field)) return <pre className="msg-answer-text">{str(value)}</pre>;
+  if (field === 'channel') return <Channel value={str(value)} />;
   if (field === 'start' || field === 'end') return <When value={str(value)} allDay={allDay} />;
   if (field === 'kind' && kinds.has(str(value))) return t(`hooks.confirm.kind.${str(value)}`);
   if (field === 'edits' && Array.isArray(value)) return <Edits edits={value as Input[]} />;
   return <bdi>{str(value)}</bdi>;
+}
+
+/** The channel a call names by its id or as <#id>, by its name; one the
+ * person is not in as it came, so nobody takes it for another. */
+function Channel({ value }: { value: string }) {
+  const place = usePlaceName();
+  const mine = useMyChannels().data;
+  const id = value.replace(/^<#|>$/g, '').toLowerCase();
+  return <bdi>{mine?.some((c) => c.id === id) ? place(id) : value}</bdi>;
 }
 
 /** A time in the person's language and time zone; a whole day's, its date. */

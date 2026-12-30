@@ -45,6 +45,18 @@ const ModuleToolRules = `
 	`A mail is sent, or an event's attendees told, only when the person asked for exactly that; ` +
 	`a draft is the default.`
 
+// RulesOf is ModuleToolRules where the run keeps, in set, one of the
+// offered tools that acts on the person's own data; one that is judged
+// writes in a conversation, with the assistant's own rules.
+func RulesOf(offered []module.AssistantTool, set map[string]Tool) string {
+	for _, t := range offered {
+		if _, ok := set[t.Name]; ok && t.OwnData() && !t.Judged {
+			return ModuleToolRules
+		}
+	}
+	return ""
+}
+
 // ErrNotGranted is the api refusing a run the modules' tools: it granted
 // none, or no longer (a key revoked, a grant ended).
 var ErrNotGranted = errors.New("the api grants the run no module's tool")
@@ -83,7 +95,7 @@ func PlaceOf(asked chat.Asking) runs.GrantPlace {
 // others after any tool result unless a trust rule lifts it past the
 // countermeasures (docs/explanation/trust-rules.md), and one whose input sets a GuardWhen is a
 // guarded action.
-// The caller adds ModuleToolRules once it knows which of them the
+// The caller adds RulesOf once it knows which of them the
 // asker keeps (ForAsker).
 func WithModuleTools(ctx context.Context, mt ModuleTools, run ToolRun) (module.ToolOffer, error) {
 	if mt == nil {
@@ -109,7 +121,8 @@ func WithModuleTools(ctx context.Context, mt ModuleTools, run ToolRun) (module.T
 func moduleTool(mt ModuleTools, at module.AssistantToolContext, t module.AssistantTool, groups []module.ToolGroup) Tool {
 	out := Tool{
 		Spec: runs.ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema}, Needs: t.Needs, Inside: t.Inside, Drafts: t.Drafts,
-		Writes: t.Writes, Confirm: t.Confirm, ConfirmByDefault: asks(t), ConfirmAfterResult: t.Sends, Group: t.Group, CountedByAPI: true,
+		Material: t.TakesMaterial(),
+		Writes:   t.Writes, Confirm: t.Confirm, ConfirmByDefault: asks(t), ConfirmAfterResult: t.Sends, Group: t.Group, CountedByAPI: true,
 		Prepare: func(ctx context.Context, call *runs.ToolCall) (ToolArgs, error) {
 			return ModuleCall(ctx, mt, at, t, call.Input)
 		},

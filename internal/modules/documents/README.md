@@ -11,7 +11,7 @@ own, whose thread is where people talk about it.
 | `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them, writes and reads Markdown and changes named blocks (`blocks.go`); knows no person and no store |
 | `internal/postgres/` | `Store` on the schema `documents`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `documentVersions`, `documentEdits`, `StageData`) and its part of a hold's export (`Held`: `documents-NNNNN.jsonl`) |
-| `internal/tools/` | the documents as the assistants' tools (`module.AssistantTool`, `Inside`) and the MCP server's, one spec |
+| `internal/tools/` | the documents as the assistants' tools (`module.AssistantTool`, `Inside`) and the MCP server's, one spec; creating one in a channel from a direct conversation (`elsewhere.go`) |
 | `documentstest/` | an in-memory fake of `Store`, the contract every store holds (`StoreContract`) and `Harness`, the service on the real chat service |
 | `wire/` | the module's composition root, with the operator's ceilings (`DOCUMENTS_MAX_*`); `wire/wiretest` builds it on `documentstest` |
 

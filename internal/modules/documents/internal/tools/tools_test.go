@@ -66,6 +66,16 @@ func (a asked) call(name string, input any, out any) error {
 	return nil
 }
 
+// direct is ada's direct conversation with the assistant.
+func (a asked) direct() uuid.UUID {
+	a.t.Helper()
+	c, err := a.Channels.OpenDirect(a.ada, []uuid.UUID{a.at.AssistantID})
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	return c.ID
+}
+
 type fields = map[string]any
 
 type read struct {
@@ -120,6 +130,109 @@ func TestAnAssistantWritesADocumentOfItsConversation(t *testing.T) {
 	var list struct{ Documents []struct{ Title string } }
 	if err := a.call(tools.List, fields{}, &list); err != nil || len(list.Documents) != 2 || list.Documents[0].Title != "Notes" {
 		t.Errorf("listed: %+v %v", list, err)
+	}
+}
+
+// The channel document is created once, with its headings, and the list
+// says which one it is; a direct conversation has none.
+func TestAnAssistantOpensTheChannelDocument(t *testing.T) {
+	a := newAsked(t)
+	type listed struct {
+		DocumentID      uuid.UUID `json:"documentId"`
+		ChannelDocument bool      `json:"channelDocument"`
+	}
+	var first, again listed
+	if err := a.call(tools.Open, fields{}, &first); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.call(tools.Open, fields{}, &again); err != nil {
+		t.Fatal(err)
+	}
+	if !first.ChannelDocument || again != first || len(a.read(first.DocumentID, 1).Blocks) < 2 {
+		t.Errorf("opened %+v, then %+v", first, again)
+	}
+	var list struct{ Documents []listed }
+	if err := a.call(tools.List, fields{}, &list); err != nil {
+		t.Fatal(err)
+	}
+	marked := slices.DeleteFunc(list.Documents, func(d listed) bool { return !d.ChannelDocument })
+	if !slices.Equal(marked, []listed{first}) {
+		t.Errorf("the list marks %+v", marked)
+	}
+	a.at.ChannelID = a.direct()
+	if problem, ok := errors.AsType[*module.ToolProblem](a.call(tools.Open, fields{}, nil)); !ok || !strings.Contains(problem.Error(), "no channel document") {
+		t.Errorf("in a direct conversation: %v", problem)
+	}
+}
+
+// offersCreateIn is whether the run is offered the tool, as one the person
+// confirms and the rules of the channel it names match.
+func (a asked) offersCreateIn() bool {
+	a.t.Helper()
+	offer, err := a.source.Tools(a.t.Context(), a.at)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	return slices.ContainsFunc(offer.Tools, func(tool module.AssistantTool) bool {
+		return tool.Name == tools.CreateIn && tool.Confirm && tool.TakesMaterial() && !tool.Inside && slices.Equal(tool.ChannelInputs, []string{"channel"})
+	})
+}
+
+// Asked in their direct conversation, the assistant creates a document in a
+// channel the person names, where both may write; a link the person wrote
+// there is theirs. Elsewhere the tool is not offered and does not run.
+func TestAPersonHasADocumentCreatedInAChannel(t *testing.T) {
+	a := newAsked(t)
+	here := a.at.ChannelID
+	input := func(channel uuid.UUID) fields {
+		return fields{"channel": "<#" + channel.String() + ">", "title": "Notes", "markdown": "see [it](https://acme.example/plan)"}
+	}
+	err := a.call(tools.CreateIn, input(here), nil)
+	if a.offersCreateIn() || !errors.Is(err, module.ErrUnknownTool) {
+		t.Errorf("where others read: offered %v, %v", a.offersCreateIn(), err)
+	}
+
+	dm := a.direct()
+	said := a.Post(a.ada, dm, "Notes with https://acme.example/plan please").ID
+	bot, err := a.PrincipalOf(t.Context(), a.at.AssistantID, uuid.UUID{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.at.ChannelID, a.at.Private = dm, true
+	a.at.RunID = a.Post(identity.WithPrincipal(t.Context(), bot), dm, "on it").ID
+	a.at.Material = []foreign.Material{{Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: said.String()}}}
+	if !a.offersCreateIn() {
+		t.Error("not offered where the person asks alone")
+	}
+	var out wrote
+	if err := a.call(tools.CreateIn, input(here), &out); err != nil {
+		t.Fatal(err)
+	}
+	d, err := a.Service.Document(a.ada, out.DocumentID)
+	if err != nil || d.ChannelID != here || d.CreatedBy != a.at.AssistantID || !out.InEffect {
+		t.Errorf("created %+v %+v %v", d, out, err)
+	}
+
+	eve, eveID := a.Member()
+	theirs := a.Channel(eve, "theirs", chat.KindPrivate).ID
+	a.Joined(eve, theirs, a.at.AssistantID)
+	alone := a.Channel(a.ada, "alone", chat.KindPrivate).ID
+	a.Joined(a.ada, alone, eveID)
+	for name, c := range map[string]struct {
+		channel uuid.UUID
+		says    string
+	}{
+		"the assistant's, not the person's": {theirs, "the person has no such channel"},
+		"the person's, not the assistant's": {alone, "you are no member"},
+		"nobody's":                          {uuid.NewV7(), "the person has no such channel"},
+	} {
+		if problem, ok := errors.AsType[*module.ToolProblem](a.call(tools.CreateIn, input(c.channel), nil)); !ok || !strings.Contains(problem.Error(), c.says) {
+			t.Errorf("%s: %v", name, problem)
+		}
+	}
+	a.at.Unattended = true
+	if a.offersCreateIn() {
+		t.Error("offered where nobody waits")
 	}
 }
 

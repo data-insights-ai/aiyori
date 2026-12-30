@@ -3,6 +3,7 @@
 package assistant_test
 
 import (
+	"strings"
 	"testing"
 	"uuid"
 
@@ -37,7 +38,11 @@ func TestAnAssistantWithAThreadGrantIsOfferedNoWorkspaceSearch(t *testing.T) {
 	}
 	calls := s.writer.Calls()
 	if len(calls) == 0 || offersTool(calls[0], "search_workspace") {
-		t.Errorf("%d calls, the first offers search_workspace", len(calls))
+		t.Fatalf("%d calls, the first offers search_workspace", len(calls))
+	}
+	// It tells the person why, rather than that no such tool exists.
+	if !strings.Contains(calls[0].System, "you are no member here") {
+		t.Errorf("the prompt does not say what a member could do:\n%s", calls[0].System)
 	}
 }
 

@@ -58,8 +58,8 @@ type Tool struct {
 	// first round.
 	From   Source
 	Loaded bool
-	// Inside and Drafts are module.AssistantTool's (ForStep, ToolArgs.Material).
-	Inside, Drafts bool
+	// Those of module.AssistantTool (ForStep); Material is TakesMaterial.
+	Inside, Drafts, Material bool
 	// Prepare parses a call's input before any hook sees it and names the
 	// targets hooks match; it may rewrite the input to its canonical form.
 	Prepare func(ctx context.Context, c *runs.ToolCall) (ToolArgs, error)
